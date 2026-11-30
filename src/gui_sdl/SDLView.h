@@ -8,15 +8,27 @@
 
 #pragma once
 
-#include <SDL2/SDL_render.h> // for SDL_Renderer, SDL_Texture
-#include <SDL2/SDL_video.h>  // for SDL_Window
 #include <SDL2/SDL_rect.h>   // for SDL_Rect
+#include <SDL2/SDL_render.h> // for SDL_Renderer, SDL_Texture
+#include <SDL2/SDL_ttf.h>    // for TTF_Font
+#include <SDL2/SDL_video.h>  // for SDL_Window
+#include <SDL2/SDL_pixels.h>      // for SDL_Color
+#include <string>            // for string
 namespace core
 {
     class Card;
+}
+namespace core
+{
     class IGameController;
-    enum class PileGroup;
+}
+namespace core
+{
     class Pile;
+}
+namespace core
+{
+    enum class PileGroup;
 }
 
 namespace sdl
@@ -45,6 +57,7 @@ namespace sdl
         SDL_Window *window_;                ///< Pointer to the OS-level application window
         SDL_Renderer *renderer_;            ///< Pointer to the GPU hardware-accelerated renderer
         SDL_Texture *spriteSheet_;          ///< GPU texture holding the card images
+        TTF_Font *font_ = nullptr;          ///< Loaded TrueType font for on-screen UI text
         bool isRunning_;                    ///< Flag to keep the main game loop executing
 
         // Data packet for a resolved screen click
@@ -73,10 +86,11 @@ namespace sdl
         void render();
 
         void clearDrag();
-        void handleMouseDown(int x, int y);
+        void handleMouseDown(int x, int y, int clicks);
         void handleMouseUp(int x, int y);
         void handleMouseMotion(int x, int y);
         void renderDraggedCards();
+        void renderText(const std::string &text, int centerX, int centerY, SDL_Color color);
 
         SDL_Rect getCardSpriteRect(const core::Card &card) const;
         ClickTarget getClickTarget(int x, int y) const;

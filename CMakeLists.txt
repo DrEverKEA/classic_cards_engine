@@ -69,9 +69,10 @@ target_compile_features(klondike_cli
 	PRIVATE cxx_std_14
 ) # Optional: Ensure it compiles with modern C++ standards
 
-# Find SDL2 and SDL2_image (for loading PNGs)
+# Find SDL2 and SDL2_image (for loading PNGs) and SDL2_ttf
 find_package(SDL2 REQUIRED)
 find_package(SDL2_image REQUIRED)
+find_package(SDL2_ttf REQUIRED)
 
 # Create the new GUI executable
 add_executable(klondike_sdl src/gui_sdl/main.cpp src/gui_sdl/SDLView.cpp)
@@ -82,6 +83,7 @@ target_link_libraries(klondike_sdl
 		klondike_game
 		SDL2::SDL2
 		SDL2_image::SDL2_image
+		SDL2_ttf::SDL2_ttf
 )
 # Target-based linking handles SDL includes automatically, so only need to include othe src/
 target_include_directories(klondike_sdl PRIVATE src)

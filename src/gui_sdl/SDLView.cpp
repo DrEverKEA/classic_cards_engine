@@ -8,21 +8,24 @@
 
 #include "SDLView.h"
 #include <SDL2/SDL.h>             // for SDL_Quit, SDL_Init, SDL_INIT_VIDEO
+#include <SDL2/SDL_blendmode.h>   // for SDL_BlendMode
 #include <SDL2/SDL_error.h>       // for SDL_GetError
 #include <SDL2/SDL_events.h>      // for SDL_EventType, SDL_PollEvent, SDL_...
 #include <SDL2/SDL_image.h>       // for IMG_Quit, IMG_GetError, IMG_Init
-#include <SDL2/SDL_rect.h>        // for SDL_Rect
-#include <SDL2/SDL_render.h>      // for SDL_RenderCopy, SDL_CreateRenderer
-#include <SDL2/SDL_video.h>       // for SDL_DestroyWindow, SDL_CreateWindow
-#include <SDL2/SDL_mouse.h>       // for SDL_BUTTON_LEFT
-#include <SDL2/SDL_blendmode.h>   // for SDL_BlendMode
 #include <SDL2/SDL_keycode.h>     // for SDL_KeyCode
+#include <SDL2/SDL_mouse.h>       // for SDL_BUTTON_LEFT
+#include <SDL2/SDL_rect.h>        // for SDL_Rect
+#include <SDL2/SDL_render.h>      // for SDL_RenderCopy, SDL_SetRenderDrawC...
+#include <SDL2/SDL_video.h>       // for SDL_DestroyWindow, SDL_SetWindowTitle
+#include <SDL2/SDL_pixels.h>      // for SDL_Color
+#include <SDL2/SDL_surface.h>     // for SDL_FreeSurface, SDL_Surface
+#include <SDL2/SDL_ttf.h>         // for TTF_Quit, TTF_CloseFont, TTF_GetError
 #include <stddef.h>               // for size_t
-#include <iostream>               // for basic_ostream, operator<<, char_tr...
+#include <iostream>               // for basic_ostream, operator<<, cerr, cout
 #include <stdexcept>              // for runtime_error
 #include <vector>                 // for vector
 #include "core/Card.h"            // for Card, Suit
-#include "core/IGameController.h" // for IGameController, PileGroup
+#include "core/IGameController.h" // for PileGroup, IGameController, GameMove
 #include "core/Pile.h"            // for Pile
 
 namespace
@@ -68,6 +71,14 @@ namespace sdl
             throw std::runtime_error("Failed to initialize SDL_image!");
         }
 
+        if (TTF_Init() == -1)
+        {
+            std::cerr << "SDL_ttf could not initialize! TTF_Error: " << TTF_GetError() << "\n";
+            IMG_Quit();
+            SDL_Quit();
+            throw std::runtime_error("Failed to initialize SDL_ttf!");
+        }
+
         // Create the SDL_Window: Center the window on the screen and set a resolution of 1024x768.
         window_ = SDL_CreateWindow(
             "Klondike Solitaire",
@@ -80,6 +91,7 @@ namespace sdl
         if (!window_)
         {
             std::cerr << "Window could not be created! SDL_Error: " << SDL_GetError() << "\n";
+            TTF_Quit();
             IMG_Quit();
             SDL_Quit();
             throw std::runtime_error("Failed to create SDL Window!");
@@ -97,6 +109,7 @@ namespace sdl
         {
             std::cerr << "Renderer could not be created! SDL_Error: " << SDL_GetError() << "\n";
             SDL_DestroyWindow(window_);
+            TTF_Quit();
             IMG_Quit();
             SDL_Quit();
             throw std::runtime_error("Failed to create SDL Renderer!");
@@ -115,10 +128,22 @@ namespace sdl
             std::cerr << "Failed to load sprite sheet! IMG_Error: " << IMG_GetError() << "\n";
             // TODO: throw error
         }
+
+        font_ = TTF_OpenFont("../assets/fonts/font.ttf", 42);
+        if (!font_)
+        {
+            std::cerr << "Failed to load font! TTF_Error: " << TTF_GetError() << "\n";
+        }
     }
 
     SDLView::~SDLView()
     {
+        if (font_)
+        {
+            TTF_CloseFont(font_);
+            font_ = nullptr;
+        }
+
         if (spriteSheet_)
         {
             SDL_DestroyTexture(spriteSheet_);
@@ -139,10 +164,9 @@ namespace sdl
             window_ = nullptr;
         }
 
+        TTF_Quit();
         IMG_Quit();
         SDL_Quit(); // Cleanly shut down the entire SDL framework.
-
-        // TODO: Destroy the sprite sheet texture.
     }
 
     void SDLView::run()
@@ -182,6 +206,14 @@ namespace sdl
                     clearDrag();
                     std::cout << "Game Reset!\n";
                 }
+                else if (event.key.keysym.sym == SDLK_z)
+                {
+                    if (controller_.undo())
+                    {
+                        clearDrag();
+                        std::cout << "Move Undone!\n";
+                    }
+                }
                 break;
 
             case SDL_MOUSEBUTTONDOWN:
@@ -189,7 +221,7 @@ namespace sdl
                 if (event.button.button == SDL_BUTTON_LEFT)
                 {
                     // event.button.x and .y are already perfectly scaled to 1024x768!
-                    handleMouseDown(event.button.x, event.button.y);
+                    handleMouseDown(event.button.x, event.button.y, event.button.clicks);
                 }
                 break;
 
@@ -312,20 +344,24 @@ namespace sdl
             }
         }
 
-        // Draw the visual selection highlight on top of everything
         renderDraggedCards();
 
         // --- WIN SCREEN OVERLAY & TEXT ---
         if (controller_.isGameWon())
         {
             SDL_SetRenderDrawBlendMode(renderer_, SDL_BLENDMODE_BLEND);
-            SDL_SetRenderDrawColor(renderer_, 255, 215, 0, 150);                     // Gold, 60% opacity
-            SDL_RenderFillRect(renderer_, nullptr);                                  // Passing nullptr automatically fills the entire 1024x768 logical area
-            SDL_SetWindowTitle(window_, "YOU WON, MATE! - Hit R to reset the Game"); // Instant UI Text Hack: Update the OS Window Title
+            SDL_SetRenderDrawColor(renderer_, 255, 215, 0, 150);
+            SDL_RenderFillRect(renderer_, nullptr);
+
+            SDL_Color black = {0, 0, 0, 255};
+            renderText("YOU WON, MATE!", 512, 340, black);
+            renderText("Hit R to reset the Game", 512, 405, black);
+
+            SDL_SetWindowTitle(window_, "YOU WON, MATE! - Hit R to reset the Game");
         }
         else
         {
-            SDL_SetWindowTitle(window_, "Klondike Solitaire"); // Keep the standard title during normal play
+            SDL_SetWindowTitle(window_, "Klondike Solitaire");
         }
 
         // Swap the backbuffer to the front
@@ -462,7 +498,7 @@ namespace sdl
         }
     }
 
-    void SDLView::handleMouseDown(int x, int y)
+    void SDLView::handleMouseDown(int x, int y, int clicks)
     {
 
         // Freeze inputs if the engine says we won!
@@ -493,6 +529,25 @@ namespace sdl
         // Prevent dragging face-down cards in the Tableau
         if (target.cardIndex != -1 && !targetPile.getCards()[target.cardIndex].isFaceUp())
             return;
+
+        // Double-Click: Auto-move top card to any valid Foundation
+        if (clicks == 2 && (target.group == core::PileGroup::Waste || target.group == core::PileGroup::Tableau))
+        {
+            bool isTopCard = (target.group == core::PileGroup::Waste) ||
+                             (target.cardIndex == static_cast<int>(targetPile.getCards().size()) - 1);
+
+            if (isTopCard)
+            {
+                for (int f = 0; f < 4; ++f)
+                {
+                    core::GameMove autoMove(target.group, target.pileIndex, core::PileGroup::Foundation, f, 1);
+                    if (controller_.attemptMove(autoMove))
+                    {
+                        return; // Move succeeded; skip starting a drag
+                    }
+                }
+            }
+        }
 
         // Lock in the selection
         isDragging_ = true;
@@ -578,6 +633,24 @@ namespace sdl
 
             drawY += Y_OFFSET_FACEUP;
         }
+    }
+
+    void SDLView::renderText(const std::string &text, int centerX, int centerY, SDL_Color color)
+    {
+        if (!font_)
+            return;
+
+        SDL_Surface *surface = TTF_RenderText_Blended(font_, text.c_str(), color);
+        if (!surface)
+            return;
+
+        SDL_Texture *texture = SDL_CreateTextureFromSurface(renderer_, surface);
+        SDL_Rect dst = {centerX - surface->w / 2, centerY - surface->h / 2, surface->w, surface->h};
+
+        SDL_RenderCopy(renderer_, texture, nullptr, &dst);
+
+        SDL_DestroyTexture(texture);
+        SDL_FreeSurface(surface);
     }
 
     int SDLView::getCardY(const core::Pile &tableau, int cardIndex) const

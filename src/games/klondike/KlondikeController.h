@@ -8,8 +8,10 @@
 
 #pragma once
 
-#include "games/klondike/KlondikeBoard.h" // for KlondikeBoard
-#include "../../core/IGameController.h"
+#include <vector>                          // for vector
+#include "../../core/IGameController.h"    // for IGameController
+#include "games/klondike/KlondikeBoard.h"  // for KlondikeBoard
+
 
 namespace core
 {
@@ -35,6 +37,7 @@ namespace core
         // --------------------------------------------------------------------
         bool attemptMove(const GameMove &move) override; // Attempts to execute a move requested by the View.
         bool draw() override;                            // Specialized action for games with a drawable stock.
+        bool undo() override;
 
         // --------------------------------------------------------------------
         // State Interrogation (Read-Only)
@@ -46,6 +49,7 @@ namespace core
     private:
         // The controller owns and manipulates the physical board
         KlondikeBoard board_;
+        std::vector<KlondikeBoard> history_;
     };
 
 } // namespace core

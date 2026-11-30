@@ -13,18 +13,31 @@
 #include "games/klondike/KlondikeRules.h" // for KlondikeRules
 #include "core/Pile.h"                    // for Pile
 #include <stdexcept>
-#include "core/IGameController.h"          // for GameMove, PileGroup
+#include "core/IGameController.h" // for GameMove, PileGroup
+#include <utility>
 
 namespace core
 {
     void KlondikeController::startGame()
     {
         board_ = KlondikeBoard(); // Trashes the old board and builds a fresh one
+        history_.clear();
     }
 
     void KlondikeController::resetGame()
     {
         board_ = KlondikeBoard();
+        history_.clear();
+    }
+
+    bool KlondikeController::undo()
+    {
+        if (history_.empty())
+            return false;
+
+        board_ = history_.back();
+        history_.pop_back();
+        return true;
     }
 
     bool KlondikeController::isGameWon() const
@@ -49,12 +62,14 @@ namespace core
     {
         Pile &stock = board_.getStock();
         Pile &waste = board_.getWaste();
+        KlondikeBoard snapshot = board_;
 
         if (!stock.isEmpty())
         {
             Card drawn = stock.removeCard();
             drawn.flip(); // Face up in the waste pile
             waste.addCard(drawn);
+            history_.push_back(std::move(snapshot));
             return true;
         }
         else if (!waste.isEmpty())
@@ -67,6 +82,7 @@ namespace core
                 recycled.flip(); // Face down in the stock
                 stock.addCard(recycled);
             }
+            history_.push_back(std::move(snapshot));
             return true;
         }
         return false; // Both are empty
@@ -116,6 +132,8 @@ namespace core
 
     bool KlondikeController::attemptMove(const GameMove &move)
     {
+        KlondikeBoard snapshot = board_;
+
         // Waste -> Tableau
         if (move.sourceGroup == PileGroup::Waste && move.destGroup == PileGroup::Tableau)
         {
@@ -128,6 +146,7 @@ namespace core
             if (KlondikeRules::canMoveToTableau(topCard, board_.getTableaus()[move.destIndex]))
             {
                 board_.getTableaus()[move.destIndex].addCard(board_.getWaste().removeCard());
+                history_.push_back(std::move(snapshot));
                 return true;
             }
         }
@@ -144,6 +163,7 @@ namespace core
             if (KlondikeRules::canMoveToFoundation(topCard, board_.getFoundations()[move.destIndex]))
             {
                 board_.getFoundations()[move.destIndex].addCard(board_.getWaste().removeCard());
+                history_.push_back(std::move(snapshot));
                 return true;
             }
         }
@@ -171,6 +191,7 @@ namespace core
                     flipped.flip();
                     sourcePile.addCard(flipped);
                 }
+                history_.push_back(std::move(snapshot));
                 return true;
             }
         }
@@ -211,7 +232,7 @@ namespace core
                     flipped.flip();
                     sourcePile.addCard(flipped);
                 }
-
+                history_.push_back(std::move(snapshot));
                 return true;
             }
         }
