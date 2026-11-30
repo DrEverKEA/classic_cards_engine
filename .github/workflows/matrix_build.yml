@@ -24,15 +24,15 @@ jobs:
 
       - name: Install SDL2 (Ubuntu)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-image-dev
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev libsdl2-image-dev libsdl2-ttf-dev
 
       - name: Install SDL2 (macOS)
         if: runner.os == 'macOS'
-        run: brew install sdl2 sdl2_image
+        run: brew install sdl2 sdl2_image sdl2_ttf
 
       - name: Install SDL2 (Windows)
         if: runner.os == 'Windows'
-        run: vcpkg install sdl2 sdl2-image --triplet x64-windows
+        run: vcpkg install sdl2 sdl2-image sdl2-ttf --triplet x64-windows
 
       - name: Configure CMake (Ubuntu & macOS)
         if: runner.os != 'Windows'
