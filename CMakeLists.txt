@@ -88,6 +88,9 @@ target_link_libraries(klondike_sdl
 # Target-based linking handles SDL includes automatically, so only need to include othe src/
 target_include_directories(klondike_sdl PRIVATE src)
 
+# Prevent SDL2 from hijacking main() on Windows/MSVC
+target_compile_definitions(klondike_sdl PRIVATE SDL_MAIN_HANDLED)
+
 # Enforce strict code quality standards across GCC/Clang (Ubuntu/MacOS) and MSVC (Windows)
 if(MSVC)
 	target_compile_options(klondike_cli PRIVATE /W4 /WX /utf-8)
