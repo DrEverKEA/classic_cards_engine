@@ -100,3 +100,4 @@ The CLI accepts text commands to move cards around the board. Enter a command an
 * **[2026-11-18]** Implement win state, reset mechanics, and UI letterboxing
 * **[2026-11-25]** Replace click-to-move with real-time Drag-and-Drop mechanics
 * **[2026-11-30]** Add SDL_ttf victory text, Memento undo stack, and double-click auto-move
+* **[2026-11-30]** Expose controller undo() command in CLI interface
