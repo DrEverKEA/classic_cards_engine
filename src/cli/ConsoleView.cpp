@@ -139,6 +139,7 @@ namespace cli
                   << "  t f <T> <F>  ----- Move Tableau to Foundation (e.g., t f 0 1)\n"
                   << "  t t <S> <D> <N>  - Move <N> cards from Tableau <S> to <D> (e.g., t t 0 1 3)\n"
                   << "  r  --------------- Restart with a new game\n"
+                  << "  u  --------------- Undo last move in the game\n"
                   << "  q  --------------- Quit\n";
     }
 
@@ -236,6 +237,14 @@ namespace cli
             {
                 controller_.startGame();
                 continue; // Instantly loops back to the top to render the new board
+            }
+
+            if (command == "u" || command == "undo")
+            {
+                if (!controller_.undo())
+                {
+                    std::cout << "Nothing to undo.\n";
+                }
             }
 
             processCommand(command);
