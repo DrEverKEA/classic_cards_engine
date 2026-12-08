@@ -58,7 +58,7 @@ jobs:
         if: runner.os == 'Windows'
         run: |
           ctest --test-dir build -C Debug --output-on-failure
-          "### GoogleTest Report (${{ matrix.os }})" \vert{} Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          '```text' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          .\build\tests\Debug\engine_tests.exe --gtest_brief=1 | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
-          '```' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "### GoogleTest Report (${{ matrix.os }})"
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value '```text'
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value (& .\build\tests\Debug\engine_tests.exe --gtest_brief=1)
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value '```'
