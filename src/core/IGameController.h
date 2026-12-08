@@ -74,5 +74,7 @@ namespace core
         virtual bool hasPileGroup(PileGroup group) const = 0;              // Checks if the specific game utilizes a particular pile group.
         virtual int getPileCount(PileGroup group) const = 0;               // Retrieves the number of piles within a specific group.
         virtual const Pile &getPile(PileGroup group, int index) const = 0; // Fetches a read-only reference to a specific pile for rendering.
+        virtual bool canAutoComplete() const { return false; }
+        virtual bool autoCompleteStep() { return false; }
     };
 } // namespace core

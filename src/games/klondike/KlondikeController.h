@@ -8,10 +8,9 @@
 
 #pragma once
 
-#include <vector>                          // for vector
-#include "../../core/IGameController.h"    // for IGameController
-#include "games/klondike/KlondikeBoard.h"  // for KlondikeBoard
-
+#include <vector>                         // for vector
+#include "../../core/IGameController.h"   // for IGameController
+#include "games/klondike/KlondikeBoard.h" // for KlondikeBoard
 
 namespace core
 {
@@ -45,6 +44,8 @@ namespace core
         bool hasPileGroup(PileGroup group) const override;              // Checks if the specific game utilizes a particular pile group.
         int getPileCount(PileGroup group) const override;               // Retrieves the number of piles within a specific group.
         const Pile &getPile(PileGroup group, int index) const override; // Fetches a read-only reference to a specific pile for rendering.
+        bool canAutoComplete() const override;
+        bool autoCompleteStep() override;
 
     private:
         // The controller owns and manipulates the physical board

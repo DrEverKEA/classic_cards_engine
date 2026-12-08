@@ -6,23 +6,24 @@
  *            This project is released under the MIT License.
  */
 
-#include <string>                               // for basic_string
-#include "../src/core/Card.h"                   // for Card, Rank, Suit
-#include "core/IGameController.h"               // for PileGroup, GameMove
-#include "core/Pile.h"                          // for Pile
-#include "games/klondike/KlondikeController.h"  // for KlondikeController
-#include "games/klondike/KlondikeRules.h"       // for KlondikeRules
-#include "gtest/gtest.h"                        // for AssertionResult, Message
+#include <string>                              // for basic_string
+#include "../src/core/Card.h"                  // for Card, Rank, Suit
+#include "core/IGameController.h"              // for PileGroup, GameMove
+#include "core/Pile.h"                         // for Pile
+#include "games/klondike/KlondikeController.h" // for KlondikeController
+#include "games/klondike/KlondikeRules.h"      // for KlondikeRules
+#include "gtest/gtest.h"                       // for AssertionResult, Message
+#include <stddef.h>                            // for size_t
 
 using namespace core;
 
 TEST(KlondikeControllerTest, DrawAndRecycleMechanics)
 {
     KlondikeController controller;
-    
+
     // Grab read-only references to the specific piles directly from the controller
-    const core::Pile& stock = controller.getPile(core::PileGroup::Stock, 0);
-    const core::Pile& waste = controller.getPile(core::PileGroup::Waste, 0);
+    const core::Pile &stock = controller.getPile(core::PileGroup::Stock, 0);
+    const core::Pile &waste = controller.getPile(core::PileGroup::Waste, 0);
 
     // Initial state: Stock has 24, Waste is empty
     EXPECT_EQ(stock.size(), 24);
@@ -34,7 +35,7 @@ TEST(KlondikeControllerTest, DrawAndRecycleMechanics)
     EXPECT_TRUE(drawSuccess);
     EXPECT_EQ(stock.size(), 23);
     EXPECT_EQ(waste.size(), 1);
-    
+
     // Drawn cards must be face-up
     EXPECT_TRUE(waste.getTopCard().isFaceUp());
 
@@ -147,4 +148,37 @@ TEST(KlondikeControllerTest, WinConditionTrigger)
 
     // A freshly dealt game must not be won
     EXPECT_FALSE(controller.isGameWon());
+}
+
+TEST(KlondikeControllerTest, DrawAndUndoRestoresState)
+{
+    core::KlondikeController controller;
+    controller.startGame();
+
+    size_t initialStock = controller.getPile(core::PileGroup::Stock, 0).size();
+    EXPECT_TRUE(controller.draw());
+    EXPECT_EQ(controller.getPile(core::PileGroup::Stock, 0).size(), initialStock - 1);
+    EXPECT_EQ(controller.getPile(core::PileGroup::Waste, 0).size(), 1u);
+
+    EXPECT_TRUE(controller.undo());
+    EXPECT_EQ(controller.getPile(core::PileGroup::Stock, 0).size(), initialStock);
+    EXPECT_TRUE(controller.getPile(core::PileGroup::Waste, 0).isEmpty());
+}
+
+TEST(KlondikeControllerTest, CannotAutoCompleteAtGameStart)
+{
+    core::KlondikeController controller;
+    controller.startGame();
+
+    EXPECT_FALSE(controller.canAutoComplete());
+    EXPECT_FALSE(controller.autoCompleteStep());
+}
+
+TEST(KlondikeControllerTest, FoundationToTableauRejectsEmptyFoundation)
+{
+    core::KlondikeController controller;
+    controller.startGame();
+
+    core::GameMove move(core::PileGroup::Foundation, 0, core::PileGroup::Tableau, 0, 1);
+    EXPECT_FALSE(controller.attemptMove(move));
 }

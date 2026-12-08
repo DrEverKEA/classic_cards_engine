@@ -44,3 +44,21 @@ jobs:
 
       - name: Build Project
         run: cmake --build build
+
+      - name: Run GoogleTest Suite (Ubuntu & macOS)
+        if: runner.os != 'Windows'
+        run: |
+          ctest --test-dir build --output-on-failure
+          echo "### GoogleTest Report (${{ matrix.os }})" >> $GITHUB_STEP_SUMMARY
+          echo '```text' >> $GITHUB_STEP_SUMMARY
+          ./build/tests/engine_tests --gtest_brief=1 >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+
+      - name: Run GoogleTest Suite (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          ctest --test-dir build -C Debug --output-on-failure
+          "### GoogleTest Report (${{ matrix.os }})" \vert{} Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          '```text' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          .\build\tests\Debug\engine_tests.exe --gtest_brief=1 | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          '```' | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8

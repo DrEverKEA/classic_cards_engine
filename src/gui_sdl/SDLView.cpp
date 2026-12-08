@@ -20,6 +20,8 @@
 #include <SDL2/SDL_pixels.h>      // for SDL_Color
 #include <SDL2/SDL_surface.h>     // for SDL_FreeSurface, SDL_Surface
 #include <SDL2/SDL_ttf.h>         // for TTF_Quit, TTF_CloseFont, TTF_GetError
+#include <SDL2/SDL_timer.h>       // for SDL_GetTicks
+#include <SDL2/SDL_stdinc.h>      // for Uint32
 #include <stddef.h>               // for size_t
 #include <iostream>               // for basic_ostream, operator<<, cerr, cout
 #include <stdexcept>              // for runtime_error
@@ -172,11 +174,23 @@ namespace sdl
     void SDLView::run()
     {
         isRunning_ = true;
+        Uint32 lastAutoMoveTime = 0;
 
         // The core Game Loop: Process input, then draw the frame.
         while (isRunning_)
         {
             processEvents();
+
+            if (controller_.canAutoComplete())
+            {
+                Uint32 now = SDL_GetTicks();
+                if (now - lastAutoMoveTime >= 100)
+                {
+                    controller_.autoCompleteStep();
+                    lastAutoMoveTime = now;
+                }
+            }
+
             render();
 
             // VSYNC is enabled in the renderer, so SDL_Delay is no longer strictly necessary to cap the framerate

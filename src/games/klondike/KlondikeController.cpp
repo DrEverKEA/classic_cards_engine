@@ -130,6 +130,50 @@ namespace core
         }
     }
 
+    bool KlondikeController::canAutoComplete() const
+    {
+        if (isGameWon())
+            return false;
+
+        if (!board_.getStock().isEmpty() || !board_.getWaste().isEmpty())
+            return false;
+
+        for (int i = 0; i < 7; ++i)
+        {
+            for (const Card &card : board_.getTableaus()[i].getCards())
+            {
+                if (!card.isFaceUp())
+                    return false;
+            }
+        }
+
+        return true;
+    }
+
+    bool KlondikeController::autoCompleteStep()
+    {
+        if (!canAutoComplete())
+            return false;
+
+        for (int t = 0; t < 7; ++t)
+        {
+            const Pile &tableau = board_.getTableaus()[t];
+            if (tableau.isEmpty())
+                continue;
+
+            for (int f = 0; f < 4; ++f)
+            {
+                GameMove move(PileGroup::Tableau, t, PileGroup::Foundation, f, 1);
+                if (attemptMove(move))
+                {
+                    return true; // Moved one card; return so the View can render the frame
+                }
+            }
+        }
+
+        return false;
+    }
+
     bool KlondikeController::attemptMove(const GameMove &move)
     {
         KlondikeBoard snapshot = board_;
@@ -232,6 +276,27 @@ namespace core
                     flipped.flip();
                     sourcePile.addCard(flipped);
                 }
+                history_.push_back(std::move(snapshot));
+                return true;
+            }
+        }
+
+        // Foundation -> Tableau
+        if (move.sourceGroup == PileGroup::Foundation && move.destGroup == PileGroup::Tableau)
+        {
+            if (move.sourceIndex < 0 || move.sourceIndex >= 4)
+                return false;
+            if (move.destIndex < 0 || move.destIndex >= 7)
+                return false;
+
+            Pile &sourcePile = board_.getFoundations()[move.sourceIndex];
+            if (sourcePile.isEmpty())
+                return false;
+
+            const Card &topCard = sourcePile.getTopCard();
+            if (KlondikeRules::canMoveToTableau(topCard, board_.getTableaus()[move.destIndex]))
+            {
+                board_.getTableaus()[move.destIndex].addCard(sourcePile.removeCard());
                 history_.push_back(std::move(snapshot));
                 return true;
             }
