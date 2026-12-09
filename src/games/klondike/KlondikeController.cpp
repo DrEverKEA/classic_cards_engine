@@ -304,4 +304,55 @@ namespace core
 
         return false;
     }
+
+    void KlondikeController::setBoard(const KlondikeBoard &board)
+    {
+        board_ = board;
+        history_.clear();
+    }
+
+#ifndef NDEBUG
+    void KlondikeController::loadDebugAlmostWonState()
+    {
+        KlondikeBoard debugBoard;
+
+        // Clear all piles from the default deal
+        while (!debugBoard.getStock().isEmpty())
+            debugBoard.getStock().removeCard();
+        while (!debugBoard.getWaste().isEmpty())
+            debugBoard.getWaste().removeCard();
+
+        for (int i = 0; i < 4; ++i)
+            while (!debugBoard.getFoundations()[i].isEmpty())
+                debugBoard.getFoundations()[i].removeCard();
+        for (int i = 0; i < 7; ++i)
+            while (!debugBoard.getTableaus()[i].isEmpty())
+                debugBoard.getTableaus()[i].removeCard();
+
+        const Suit suits[4] = {Suit::Hearts, Suit::Diamonds, Suit::Clubs, Suit::Spades};
+
+        for (int s = 0; s < 4; ++s)
+        {
+            // Place Ace (1) through 10 on each Foundation
+            for (int r = 1; r <= 10; ++r)
+            {
+                Card c(static_cast<Rank>(r), suits[s]);
+                if (!c.isFaceUp())
+                    c.flip();
+                debugBoard.getFoundations()[s].addCard(c);
+            }
+
+            // Place K, Q, J face-up on Tableau columns 0..3 (so J is on top and moves first)
+            for (int r = 13; r >= 11; --r)
+            {
+                Card c(static_cast<Rank>(r), suits[s]);
+                if (!c.isFaceUp())
+                    c.flip();
+                debugBoard.getTableaus()[s].addCard(c);
+            }
+        }
+
+        setBoard(debugBoard);
+    }
+#endif
 } // namespace core

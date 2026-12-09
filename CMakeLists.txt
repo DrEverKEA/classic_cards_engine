@@ -91,6 +91,12 @@ target_include_directories(klondike_sdl PRIVATE src)
 # Prevent SDL2 from hijacking main() on Windows/MSVC
 target_compile_definitions(klondike_sdl PRIVATE SDL_MAIN_HANDLED)
 
+add_custom_command(TARGET klondike_sdl POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory
+        ${CMAKE_SOURCE_DIR}/assets
+        $<TARGET_FILE_DIR:klondike_sdl>/assets
+)
+
 # Enforce strict code quality standards across GCC/Clang (Ubuntu/MacOS) and MSVC (Windows)
 if(MSVC)
 	target_compile_options(klondike_cli PRIVATE /W4 /WX /utf-8)

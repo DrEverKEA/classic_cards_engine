@@ -7,21 +7,22 @@
  */
 
 #include "SDLView.h"
-#include <SDL2/SDL.h>             // for SDL_Quit, SDL_Init, SDL_INIT_VIDEO
-#include <SDL2/SDL_blendmode.h>   // for SDL_BlendMode
-#include <SDL2/SDL_error.h>       // for SDL_GetError
-#include <SDL2/SDL_events.h>      // for SDL_EventType, SDL_PollEvent, SDL_...
-#include <SDL2/SDL_image.h>       // for IMG_Quit, IMG_GetError, IMG_Init
-#include <SDL2/SDL_keycode.h>     // for SDL_KeyCode
-#include <SDL2/SDL_mouse.h>       // for SDL_BUTTON_LEFT
-#include <SDL2/SDL_rect.h>        // for SDL_Rect
-#include <SDL2/SDL_render.h>      // for SDL_RenderCopy, SDL_SetRenderDrawC...
-#include <SDL2/SDL_video.h>       // for SDL_DestroyWindow, SDL_SetWindowTitle
-#include <SDL2/SDL_pixels.h>      // for SDL_Color
-#include <SDL2/SDL_surface.h>     // for SDL_FreeSurface, SDL_Surface
-#include <SDL2/SDL_ttf.h>         // for TTF_Quit, TTF_CloseFont, TTF_GetError
-#include <SDL2/SDL_timer.h>       // for SDL_GetTicks
-#include <SDL2/SDL_stdinc.h>      // for Uint32
+#include <SDL2/SDL.h>           // for SDL_Quit, SDL_Init, SDL_INIT_VIDEO
+#include <SDL2/SDL_blendmode.h> // for SDL_BlendMode
+#include <SDL2/SDL_error.h>     // for SDL_GetError
+#include <SDL2/SDL_events.h>    // for SDL_EventType, SDL_PollEvent, SDL_...
+#include <SDL2/SDL_image.h>     // for IMG_Quit, IMG_GetError, IMG_Init
+#include <SDL2/SDL_keycode.h>   // for SDL_KeyCode
+#include <SDL2/SDL_mouse.h>     // for SDL_BUTTON_LEFT
+#include <SDL2/SDL_rect.h>      // for SDL_Rect
+#include <SDL2/SDL_render.h>    // for SDL_RenderCopy, SDL_SetRenderDrawC...
+#include <SDL2/SDL_video.h>     // for SDL_DestroyWindow, SDL_SetWindowTitle
+#include <SDL2/SDL_pixels.h>    // for SDL_Color
+#include <SDL2/SDL_surface.h>   // for SDL_FreeSurface, SDL_Surface
+#include <SDL2/SDL_ttf.h>       // for TTF_Quit, TTF_CloseFont, TTF_GetError
+#include <SDL2/SDL_timer.h>     // for SDL_GetTicks
+#include <SDL2/SDL_stdinc.h>    // for Uint32
+#include <SDL2/SDL_filesystem.h>
 #include <stddef.h>               // for size_t
 #include <iostream>               // for basic_ostream, operator<<, cerr, cout
 #include <stdexcept>              // for runtime_error
@@ -120,18 +121,18 @@ namespace sdl
         // Automatically scale the viewport if the window is resized
         SDL_RenderSetLogicalSize(renderer_, 1024, 768);
 
-        // Load the sprite sheet texture containing the card images.
-        // IMPORTANT: Assuming running the executable is from inside the /build folder,
-        // it needs to step up one directory to reach /assets.
-        spriteSheet_ = IMG_LoadTexture(renderer_, "../assets/cardsLarge_tilemap_packed.png");
+        // Resolve asset paths relative to the executable's directory
+        char *rawBasePath = SDL_GetBasePath();
+        std::string basePath = rawBasePath ? rawBasePath : "";
+        SDL_free(rawBasePath);
 
+        spriteSheet_ = IMG_LoadTexture(renderer_, (basePath + "assets/cardsLarge_tilemap_packed.png").c_str());
         if (!spriteSheet_)
         {
             std::cerr << "Failed to load sprite sheet! IMG_Error: " << IMG_GetError() << "\n";
-            // TODO: throw error
         }
 
-        font_ = TTF_OpenFont("../assets/fonts/font.ttf", 42);
+        font_ = TTF_OpenFont((basePath + "assets/fonts/font.ttf").c_str(), 42);
         if (!font_)
         {
             std::cerr << "Failed to load font! TTF_Error: " << TTF_GetError() << "\n";
@@ -228,6 +229,14 @@ namespace sdl
                         std::cout << "Move Undone!\n";
                     }
                 }
+#ifndef NDEBUG
+                else if (event.key.keysym.sym == SDLK_F9)
+                {
+                    controller_.loadDebugAlmostWonState();
+                    clearDrag();
+                    std::cout << "[DEBUG] Loaded almost-won board for Auto-Complete testing.\n";
+                }
+#endif
                 break;
 
             case SDL_MOUSEBUTTONDOWN:

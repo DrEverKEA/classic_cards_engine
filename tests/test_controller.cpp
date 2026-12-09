@@ -182,3 +182,23 @@ TEST(KlondikeControllerTest, FoundationToTableauRejectsEmptyFoundation)
     core::GameMove move(core::PileGroup::Foundation, 0, core::PileGroup::Tableau, 0, 1);
     EXPECT_FALSE(controller.attemptMove(move));
 }
+
+TEST(KlondikeControllerTest, AutoCompleteSolvesAlmostWonBoard)
+{
+    core::KlondikeController controller;
+    controller.loadDebugAlmostWonState();
+
+    EXPECT_FALSE(controller.isGameWon());
+    EXPECT_TRUE(controller.canAutoComplete());
+
+    int steps = 0;
+    while (controller.autoCompleteStep())
+    {
+        ++steps;
+        ASSERT_LE(steps, 52); // Guard against infinite loops
+    }
+
+    EXPECT_EQ(steps, 12); // 4 suits * (J, Q, K)
+    EXPECT_TRUE(controller.isGameWon());
+    EXPECT_FALSE(controller.canAutoComplete());
+}

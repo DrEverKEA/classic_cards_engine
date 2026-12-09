@@ -47,6 +47,11 @@ namespace core
         bool canAutoComplete() const override;
         bool autoCompleteStep() override;
 
+        void setBoard(const KlondikeBoard &board);
+#ifndef NDEBUG
+        virtual void loadDebugAlmostWonState() override;
+#endif
+
     private:
         // The controller owns and manipulates the physical board
         KlondikeBoard board_;
