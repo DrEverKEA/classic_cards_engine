@@ -103,3 +103,4 @@ The CLI accepts text commands to move cards around the board. Enter a command an
 * **[2026-11-30]** Expose controller undo() command in CLI interface
 * **[2026-12-08]** Add Foundation-to-Tableau moves, Auto-Complete, unit tests, and CI test reporting
 * **[2026-12-09]** Add debug almost-won hotkey (F9), board state injection, and portable asset loading
+* **[2026-12-10]** Add classic Klondike scoring with Memento undo support and HUD display
