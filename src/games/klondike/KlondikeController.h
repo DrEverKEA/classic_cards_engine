@@ -46,6 +46,7 @@ namespace core
         const Pile &getPile(PileGroup group, int index) const override; // Fetches a read-only reference to a specific pile for rendering.
         bool canAutoComplete() const override;
         bool autoCompleteStep() override;
+        int getScore() const override { return score_; }
 
         void setBoard(const KlondikeBoard &board);
 #ifndef NDEBUG
@@ -54,8 +55,17 @@ namespace core
 
     private:
         // The controller owns and manipulates the physical board
+        struct GameState
+        {
+            KlondikeBoard board;
+            int score;
+        };
+
+        void addScore(int delta);
+
         KlondikeBoard board_;
-        std::vector<KlondikeBoard> history_;
+        int score_ = 0;
+        std::vector<GameState> history_;
     };
 
 } // namespace core

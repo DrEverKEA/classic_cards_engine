@@ -202,3 +202,32 @@ TEST(KlondikeControllerTest, AutoCompleteSolvesAlmostWonBoard)
     EXPECT_TRUE(controller.isGameWon());
     EXPECT_FALSE(controller.canAutoComplete());
 }
+
+TEST(KlondikeControllerTest, ScoreUpdatesAndRestoresOnUndo)
+{
+    core::KlondikeController controller;
+    controller.loadDebugAlmostWonState();
+
+    EXPECT_EQ(controller.getScore(), 0);
+
+    // One Tableau -> Foundation auto-complete step should award +10
+    EXPECT_TRUE(controller.autoCompleteStep());
+    EXPECT_EQ(controller.getScore(), 10);
+
+    // Undoing must revert the score back to 0
+    EXPECT_TRUE(controller.undo());
+    EXPECT_EQ(controller.getScore(), 0);
+}
+
+TEST(KlondikeControllerTest, AutoCompleteAwardsFullEndgameScore)
+{
+    core::KlondikeController controller;
+    controller.loadDebugAlmostWonState();
+
+    while (controller.autoCompleteStep())
+    {
+    }
+
+    // 12 face cards moved from Tableau to Foundation = 12 * 10 = 120
+    EXPECT_EQ(controller.getScore(), 120);
+}

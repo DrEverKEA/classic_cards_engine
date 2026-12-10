@@ -369,6 +369,25 @@ namespace sdl
 
         renderDraggedCards();
 
+        if (font_)
+        {
+            std::string scoreText = "Score: " + std::to_string(controller_.getScore());
+            SDL_Color white = {255, 255, 255, 255};
+            SDL_Surface *surface = TTF_RenderText_Blended(font_, scoreText.c_str(), white);
+            if (surface)
+            {
+                SDL_Texture *texture = SDL_CreateTextureFromSurface(renderer_, surface);
+                if (texture)
+                {
+                    // Render in the bottom-left (or adjust x/y to fit your top bar)
+                    SDL_Rect dstRect = {20, 710, surface->w / 2, surface->h / 2};
+                    SDL_RenderCopy(renderer_, texture, nullptr, &dstRect);
+                    SDL_DestroyTexture(texture);
+                }
+                SDL_FreeSurface(surface);
+            }
+        }
+
         // --- WIN SCREEN OVERLAY & TEXT ---
         if (controller_.isGameWon())
         {

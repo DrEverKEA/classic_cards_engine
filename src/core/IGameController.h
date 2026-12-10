@@ -76,6 +76,7 @@ namespace core
         virtual const Pile &getPile(PileGroup group, int index) const = 0; // Fetches a read-only reference to a specific pile for rendering.
         virtual bool canAutoComplete() const { return false; }
         virtual bool autoCompleteStep() { return false; }
+        virtual int getScore() const { return 0; }
 
 #ifndef NDEBUG
         virtual void loadDebugAlmostWonState() {}
