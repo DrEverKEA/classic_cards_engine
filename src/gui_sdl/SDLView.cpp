@@ -233,6 +233,14 @@ namespace sdl
                         std::cout << "Move Undone!\n";
                     }
                 }
+                else if (event.key.keysym.sym == SDLK_y)
+                {
+                    if (controller_.redo())
+                    {
+                        clearDrag();
+                        std::cout << "Mode Redone!\n";
+                    }
+                }
 #ifndef NDEBUG
                 else if (event.key.keysym.sym == SDLK_F9)
                 {

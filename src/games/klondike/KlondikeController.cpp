@@ -30,6 +30,7 @@ namespace core
         score_ = 0;
         moveCount_ = 0;
         history_.clear();
+        redoStack_.clear();
     }
 
     void KlondikeController::resetGame()
@@ -38,6 +39,7 @@ namespace core
         score_ = 0;
         moveCount_ = 0;
         history_.clear();
+        redoStack_.clear();
     }
 
     void KlondikeController::setBoard(const KlondikeBoard &board)
@@ -46,6 +48,7 @@ namespace core
         score_ = 0;
         moveCount_ = 0;
         history_.clear();
+        redoStack_.clear();
     }
 
     bool KlondikeController::undo()
@@ -53,10 +56,26 @@ namespace core
         if (history_.empty())
             return false;
 
+        redoStack_.push_back(GameState{board_, score_, moveCount_});
+
         board_ = history_.back().board;
         score_ = history_.back().score;
         moveCount_ = history_.back().moveCount;
         history_.pop_back();
+        return true;
+    }
+
+    bool KlondikeController::redo()
+    {
+        if (redoStack_.empty())
+            return false;
+
+        history_.push_back(GameState{board_, score_, moveCount_});
+
+        board_ = redoStack_.back().board;
+        score_ = redoStack_.back().score;
+        moveCount_ = redoStack_.back().moveCount;
+        redoStack_.pop_back();
         return true;
     }
 
@@ -91,6 +110,7 @@ namespace core
             waste.addCard(drawn);
             ++moveCount_;
             history_.push_back(std::move(snapshot));
+            redoStack_.clear();
             return true;
         }
         else if (!waste.isEmpty())
@@ -104,7 +124,9 @@ namespace core
                 stock.addCard(recycled);
             }
             addScore(-100);
+            ++moveCount_;
             history_.push_back(std::move(snapshot));
+            redoStack_.clear();
             return true;
         }
         return false; // Both are empty
@@ -215,6 +237,7 @@ namespace core
                 addScore(5);
                 ++moveCount_;
                 history_.push_back(std::move(snapshot));
+                redoStack_.clear();
                 return true;
             }
         }
@@ -234,6 +257,7 @@ namespace core
                 addScore(10);
                 ++moveCount_;
                 history_.push_back(std::move(snapshot));
+                redoStack_.clear();
                 return true;
             }
         }
@@ -265,6 +289,7 @@ namespace core
                 addScore(10);
                 ++moveCount_;
                 history_.push_back(std::move(snapshot));
+                redoStack_.clear();
                 return true;
             }
         }
@@ -308,6 +333,7 @@ namespace core
                 addScore(5);
                 ++moveCount_;
                 history_.push_back(std::move(snapshot));
+                redoStack_.clear();
                 return true;
             }
         }
@@ -331,6 +357,7 @@ namespace core
                 addScore(-15);
                 ++moveCount_;
                 history_.push_back(std::move(snapshot));
+                redoStack_.clear();
                 return true;
             }
         }

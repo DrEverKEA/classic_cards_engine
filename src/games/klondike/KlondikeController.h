@@ -36,7 +36,8 @@ namespace core
         // --------------------------------------------------------------------
         bool attemptMove(const GameMove &move) override; // Attempts to execute a move requested by the View.
         bool draw() override;                            // Specialized action for games with a drawable stock.
-        bool undo() override;
+        bool undo() override;                            // Reverts the board, score, and move count to the previous state.
+        bool redo() override;                            // Reapplies the most recently undone game state.
 
         // --------------------------------------------------------------------
         // State Interrogation (Read-Only)
@@ -44,14 +45,17 @@ namespace core
         bool hasPileGroup(PileGroup group) const override;              // Checks if the specific game utilizes a particular pile group.
         int getPileCount(PileGroup group) const override;               // Retrieves the number of piles within a specific group.
         const Pile &getPile(PileGroup group, int index) const override; // Fetches a read-only reference to a specific pile for rendering.
-        bool canAutoComplete() const override;
-        bool autoCompleteStep() override;
-        int getScore() const override { return score_; }
-        int getMoveCount() const override { return moveCount_; }
+        bool canAutoComplete() const override;                          // Checks if all remaining cards can be automatically moved to foundations.
+        bool autoCompleteStep() override;                               // Executes a single automated move toward completing the game.
+        int getScore() const override { return score_; }                // Retrieves the player's current score.
+        int getMoveCount() const override { return moveCount_; }        // Retrieves the total number of valid moves made in the current game.
 
-        void setBoard(const KlondikeBoard &board);
+        // --------------------------------------------------------------------
+        // State Injection & Debug Utilities
+        // --------------------------------------------------------------------
+        void setBoard(const KlondikeBoard &board); // Injects a specific board state and resets score, moves, and history (for testing).
 #ifndef NDEBUG
-        virtual void loadDebugAlmostWonState() override;
+        void loadDebugAlmostWonState() override; // Loads a deterministic almost-won board for rapid Auto-Complete QA (Debug builds only).
 #endif
 
     private:
@@ -69,6 +73,7 @@ namespace core
         int score_ = 0;
         int moveCount_ = 0;
         std::vector<GameState> history_;
+        std::vector<GameState> redoStack_;
     };
 
 } // namespace core

@@ -67,6 +67,7 @@ namespace core
         virtual bool attemptMove(const GameMove &move) = 0; // Attempts to execute a move requested by the View.
         virtual bool draw() = 0;                            // Specialized action for games with a drawable stock.
         virtual bool undo() = 0;
+        virtual bool redo() { return false; }
 
         // --------------------------------------------------------------------
         // State Interrogation (Read-Only)
