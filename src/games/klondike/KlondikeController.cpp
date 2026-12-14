@@ -28,6 +28,7 @@ namespace core
     {
         board_ = KlondikeBoard();
         score_ = 0;
+        moveCount_ = 0;
         history_.clear();
     }
 
@@ -35,6 +36,7 @@ namespace core
     {
         board_ = KlondikeBoard();
         score_ = 0;
+        moveCount_ = 0;
         history_.clear();
     }
 
@@ -42,6 +44,7 @@ namespace core
     {
         board_ = board;
         score_ = 0;
+        moveCount_ = 0;
         history_.clear();
     }
 
@@ -52,6 +55,7 @@ namespace core
 
         board_ = history_.back().board;
         score_ = history_.back().score;
+        moveCount_ = history_.back().moveCount;
         history_.pop_back();
         return true;
     }
@@ -78,13 +82,14 @@ namespace core
     {
         Pile &stock = board_.getStock();
         Pile &waste = board_.getWaste();
-        GameState snapshot{board_, score_};
+        GameState snapshot{board_, score_, moveCount_};
 
         if (!stock.isEmpty())
         {
             Card drawn = stock.removeCard();
             drawn.flip(); // Face up in the waste pile
             waste.addCard(drawn);
+            ++moveCount_;
             history_.push_back(std::move(snapshot));
             return true;
         }
@@ -193,7 +198,7 @@ namespace core
 
     bool KlondikeController::attemptMove(const GameMove &move)
     {
-        GameState snapshot{board_, score_};
+        GameState snapshot{board_, score_, moveCount_};
 
         // Waste -> Tableau
         if (move.sourceGroup == PileGroup::Waste && move.destGroup == PileGroup::Tableau)
@@ -208,6 +213,7 @@ namespace core
             {
                 board_.getTableaus()[move.destIndex].addCard(board_.getWaste().removeCard());
                 addScore(5);
+                ++moveCount_;
                 history_.push_back(std::move(snapshot));
                 return true;
             }
@@ -226,6 +232,7 @@ namespace core
             {
                 board_.getFoundations()[move.destIndex].addCard(board_.getWaste().removeCard());
                 addScore(10);
+                ++moveCount_;
                 history_.push_back(std::move(snapshot));
                 return true;
             }
@@ -256,6 +263,7 @@ namespace core
                     addScore(5);
                 }
                 addScore(10);
+                ++moveCount_;
                 history_.push_back(std::move(snapshot));
                 return true;
             }
@@ -298,6 +306,7 @@ namespace core
                     sourcePile.addCard(flipped);
                 }
                 addScore(5);
+                ++moveCount_;
                 history_.push_back(std::move(snapshot));
                 return true;
             }
@@ -320,6 +329,7 @@ namespace core
             {
                 board_.getTableaus()[move.destIndex].addCard(sourcePile.removeCard());
                 addScore(-15);
+                ++moveCount_;
                 history_.push_back(std::move(snapshot));
                 return true;
             }

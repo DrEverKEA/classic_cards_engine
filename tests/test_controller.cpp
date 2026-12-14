@@ -231,3 +231,17 @@ TEST(KlondikeControllerTest, AutoCompleteAwardsFullEndgameScore)
     // 12 face cards moved from Tableau to Foundation = 12 * 10 = 120
     EXPECT_EQ(controller.getScore(), 120);
 }
+
+TEST(KlondikeControllerTest, MoveCountIncrementsAndRestoresOnUndo)
+{
+    core::KlondikeController controller;
+    controller.startGame();
+
+    EXPECT_EQ(controller.getMoveCount(), 0);
+
+    EXPECT_TRUE(controller.draw());
+    EXPECT_EQ(controller.getMoveCount(), 1);
+
+    EXPECT_TRUE(controller.undo());
+    EXPECT_EQ(controller.getMoveCount(), 0);
+}

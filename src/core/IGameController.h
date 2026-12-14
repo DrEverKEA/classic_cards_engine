@@ -77,6 +77,7 @@ namespace core
         virtual bool canAutoComplete() const { return false; }
         virtual bool autoCompleteStep() { return false; }
         virtual int getScore() const { return 0; }
+        virtual int getMoveCount() const { return 0; }
 
 #ifndef NDEBUG
         virtual void loadDebugAlmostWonState() {}

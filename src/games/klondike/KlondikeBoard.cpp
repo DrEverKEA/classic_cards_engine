@@ -8,7 +8,8 @@
 
 #include "games/klondike/KlondikeBoard.h"
 #include <stddef.h>    // for size_t
-#include "core/Card.h" //for Card
+#include "core/Card.h" // for Card
+#include "core/Deck.h" // for Deck
 
 namespace core
 {
@@ -41,10 +42,10 @@ namespace core
         }
 
         // Dump the remaining 24 cards into the stock pile
-        while(!deck.isEmpty()){
+        while (!deck.isEmpty())
+        {
             stock_.addCard(deck.dealCard());
         }
-
     }
 
     const Pile &KlondikeBoard::getStock() const

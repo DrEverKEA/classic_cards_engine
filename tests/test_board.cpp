@@ -10,7 +10,6 @@
 #include <array>                           // for array
 #include <string>                          // for basic_string
 #include "core/Card.h"                     // for Card
-#include "core/Deck.h"                     // for Deck
 #include "core/Pile.h"                     // for Pile
 #include "games/klondike/KlondikeBoard.h"  // for KlondikeBoard
 #include "gtest/gtest.h"                   // for AssertionResult, Message

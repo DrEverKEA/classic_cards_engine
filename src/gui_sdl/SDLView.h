@@ -12,8 +12,10 @@
 #include <SDL2/SDL_render.h> // for SDL_Renderer, SDL_Texture
 #include <SDL2/SDL_ttf.h>    // for TTF_Font
 #include <SDL2/SDL_video.h>  // for SDL_Window
-#include <SDL2/SDL_pixels.h>      // for SDL_Color
+#include <SDL2/SDL_pixels.h> // for SDL_Color
 #include <string>            // for string
+#include <SDL2/SDL_stdinc.h> // for Uint32
+
 namespace core
 {
     class Card;
@@ -95,5 +97,9 @@ namespace sdl
         SDL_Rect getCardSpriteRect(const core::Card &card) const;
         ClickTarget getClickTarget(int x, int y) const;
         int getCardY(const core::Pile &tableau, int cardIndex) const;
+
+        Uint32 gameStartTime_ = 0;
+        Uint32 finalElapsedSeconds_ = 0;
+        bool timerStopped_ = false;
     };
 } // namespace sdl

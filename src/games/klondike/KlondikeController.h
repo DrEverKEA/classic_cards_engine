@@ -47,6 +47,7 @@ namespace core
         bool canAutoComplete() const override;
         bool autoCompleteStep() override;
         int getScore() const override { return score_; }
+        int getMoveCount() const override { return moveCount_; }
 
         void setBoard(const KlondikeBoard &board);
 #ifndef NDEBUG
@@ -59,12 +60,14 @@ namespace core
         {
             KlondikeBoard board;
             int score;
+            int moveCount;
         };
 
         void addScore(int delta);
 
         KlondikeBoard board_;
         int score_ = 0;
+        int moveCount_ = 0;
         std::vector<GameState> history_;
     };
 

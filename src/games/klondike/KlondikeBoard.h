@@ -9,7 +9,6 @@
 #pragma once
 
 #include <array>
-#include "core/Deck.h"
 #include "core/Pile.h"
 
 namespace core

@@ -137,6 +137,7 @@ namespace sdl
         {
             std::cerr << "Failed to load font! TTF_Error: " << TTF_GetError() << "\n";
         }
+        gameStartTime_ = SDL_GetTicks();
     }
 
     SDLView::~SDLView()
@@ -219,6 +220,9 @@ namespace sdl
                 {
                     controller_.resetGame();
                     clearDrag();
+                    gameStartTime_ = SDL_GetTicks();
+                    finalElapsedSeconds_ = 0;
+                    timerStopped_ = false;
                     std::cout << "Game Reset!\n";
                 }
                 else if (event.key.keysym.sym == SDLK_z)
@@ -234,6 +238,9 @@ namespace sdl
                 {
                     controller_.loadDebugAlmostWonState();
                     clearDrag();
+                    gameStartTime_ = SDL_GetTicks();
+                    finalElapsedSeconds_ = 0;
+                    timerStopped_ = false;
                     std::cout << "[DEBUG] Loaded almost-won board for Auto-Complete testing.\n";
                 }
 #endif
@@ -369,17 +376,35 @@ namespace sdl
 
         renderDraggedCards();
 
+        // --- HUD: Timer, Score & Moves ---
+        if (controller_.isGameWon() && !timerStopped_)
+        {
+            finalElapsedSeconds_ = (SDL_GetTicks() - gameStartTime_) / 1000;
+            timerStopped_ = true;
+        }
+
+        Uint32 elapsedSeconds = timerStopped_
+                                    ? finalElapsedSeconds_
+                                    : (SDL_GetTicks() - gameStartTime_) / 1000;
+        Uint32 minutes = elapsedSeconds / 60;
+        Uint32 seconds = elapsedSeconds % 60;
+
+        std::string timeStr = (minutes < 10 ? "0" : "") + std::to_string(minutes) + ":" +
+                              (seconds < 10 ? "0" : "") + std::to_string(seconds);
+
         if (font_)
         {
-            std::string scoreText = "Score: " + std::to_string(controller_.getScore());
+            std::string hudText = "Score: " + std::to_string(controller_.getScore()) +
+                                  "    Moves: " + std::to_string(controller_.getMoveCount()) +
+                                  "    Time: " + timeStr;
+
             SDL_Color white = {255, 255, 255, 255};
-            SDL_Surface *surface = TTF_RenderText_Blended(font_, scoreText.c_str(), white);
+            SDL_Surface *surface = TTF_RenderText_Blended(font_, hudText.c_str(), white);
             if (surface)
             {
                 SDL_Texture *texture = SDL_CreateTextureFromSurface(renderer_, surface);
                 if (texture)
                 {
-                    // Render in the bottom-left (or adjust x/y to fit your top bar)
                     SDL_Rect dstRect = {20, 710, surface->w / 2, surface->h / 2};
                     SDL_RenderCopy(renderer_, texture, nullptr, &dstRect);
                     SDL_DestroyTexture(texture);
