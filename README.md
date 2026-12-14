@@ -105,3 +105,4 @@ The CLI accepts text commands to move cards around the board. Enter a command an
 * **[2026-12-09]** Add debug almost-won hotkey (F9), board state injection, and portable asset loading
 * **[2026-12-10]** Add classic Klondike scoring with Memento undo support and HUD display
 * **[2026-12-14]** Add Move Counter, Game Timer HUD, and IWYU header cleanup
+* **[2026-12-14]** Add Redo stack (Y key) with Memento timeline-branching support
