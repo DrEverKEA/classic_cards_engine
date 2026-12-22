@@ -10,6 +10,7 @@
 #include "../src/core/Card.h"                  // for Card, Rank, Suit
 #include "core/IGameController.h"              // for PileGroup, GameMove
 #include "core/Pile.h"                         // for Pile
+#include "games/klondike/KlondikeBoard.h"       // for KlondikeBoard
 #include "games/klondike/KlondikeController.h" // for KlondikeController
 #include "games/klondike/KlondikeRules.h"      // for KlondikeRules
 #include "gtest/gtest.h"                       // for AssertionResult, Message
@@ -312,4 +313,30 @@ TEST(KlondikeControllerTest, Draw3HandlesPartialStockGracefully)
     }
     EXPECT_EQ(controller.getPile(core::PileGroup::Stock, 0).size(), 0);
     EXPECT_EQ(controller.getPile(core::PileGroup::Waste, 0).size(), 24);
+}
+
+TEST(KlondikeControllerTest, Draw3WithFewerThanThreeCardsInStockDrawsRemaining)
+{
+    core::KlondikeBoard board;
+    while (!board.getStock().isEmpty())
+    {
+        board.getStock().removeCard();
+    }
+    board.getStock().addCard(core::Card(core::Rank::Ace, core::Suit::Spades, false));
+    board.getStock().addCard(core::Card(core::Rank::Two, core::Suit::Hearts, false));
+
+    core::KlondikeController controller;
+    controller.setDrawCount(3);
+    controller.setBoard(board);
+
+    EXPECT_TRUE(controller.draw());
+    EXPECT_EQ(controller.getPile(core::PileGroup::Stock, 0).size(), 0);
+    EXPECT_EQ(controller.getPile(core::PileGroup::Waste, 0).size(), 2);
+    EXPECT_EQ(controller.getMoveCount(), 1);
+
+    // Atomic undo must restore both cards back to Stock
+    EXPECT_TRUE(controller.undo());
+    EXPECT_EQ(controller.getPile(core::PileGroup::Stock, 0).size(), 2);
+    EXPECT_EQ(controller.getPile(core::PileGroup::Waste, 0).size(), 0);
+    EXPECT_EQ(controller.getMoveCount(), 0);
 }
