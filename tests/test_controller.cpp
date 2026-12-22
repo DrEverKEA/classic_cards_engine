@@ -245,3 +245,36 @@ TEST(KlondikeControllerTest, MoveCountIncrementsAndRestoresOnUndo)
     EXPECT_TRUE(controller.undo());
     EXPECT_EQ(controller.getMoveCount(), 0);
 }
+
+TEST(KlondikeControllerTest, RedoRestoresUndoneState)
+{
+    core::KlondikeController controller;
+    controller.loadDebugAlmostWonState();
+
+    EXPECT_FALSE(controller.redo()); // Nothing to redo initially
+
+    EXPECT_TRUE(controller.autoCompleteStep());
+    EXPECT_EQ(controller.getScore(), 10);
+    EXPECT_EQ(controller.getMoveCount(), 1);
+
+    EXPECT_TRUE(controller.undo());
+    EXPECT_EQ(controller.getScore(), 0);
+    EXPECT_EQ(controller.getMoveCount(), 0);
+
+    EXPECT_TRUE(controller.redo());
+    EXPECT_EQ(controller.getScore(), 10);
+    EXPECT_EQ(controller.getMoveCount(), 1);
+}
+
+TEST(KlondikeControllerTest, NewMoveClearsRedoStack)
+{
+    core::KlondikeController controller;
+    controller.startGame();
+
+    EXPECT_TRUE(controller.draw());
+    EXPECT_TRUE(controller.undo());
+
+    // Making a new move after undo must invalidate the redo stack
+    EXPECT_TRUE(controller.draw());
+    EXPECT_FALSE(controller.redo());
+}
