@@ -105,9 +105,13 @@ namespace core
 
         if (!stock.isEmpty())
         {
-            Card drawn = stock.removeCard();
-            drawn.flip(); // Face up in the waste pile
-            waste.addCard(drawn);
+            for (int i = 0; i < drawCount_ && !stock.isEmpty(); ++i)
+            {
+                Card drawn = stock.removeCard();
+                drawn.flip(); // Face up in the waste pile
+                waste.addCard(drawn);
+            }
+
             ++moveCount_;
             history_.push_back(std::move(snapshot));
             redoStack_.clear();
@@ -123,7 +127,8 @@ namespace core
                 recycled.flip(); // Face down in the stock
                 stock.addCard(recycled);
             }
-            addScore(-100);
+            // Classic Klondike: -100 in Draw-1, -20 in Draw-3
+            addScore(drawCount_ == 3 ? -20 : -100);
             ++moveCount_;
             history_.push_back(std::move(snapshot));
             redoStack_.clear();
@@ -363,6 +368,16 @@ namespace core
         }
 
         return false;
+    }
+
+    void KlondikeController::setDrawCount(int count)
+    {
+        int validCount = (count == 3) ? 3 : 1;
+        if (drawCount_ != validCount)
+        {
+            drawCount_ = validCount;
+            resetGame();
+        }
     }
 
 #ifndef NDEBUG

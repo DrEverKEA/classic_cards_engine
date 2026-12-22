@@ -8,60 +8,58 @@
 
 #pragma once
 
+#include <SDL2/SDL_pixels.h> // for SDL_Color
 #include <SDL2/SDL_rect.h>   // for SDL_Rect
 #include <SDL2/SDL_render.h> // for SDL_Renderer, SDL_Texture
+#include <SDL2/SDL_stdinc.h> // for Uint32
 #include <SDL2/SDL_ttf.h>    // for TTF_Font
 #include <SDL2/SDL_video.h>  // for SDL_Window
-#include <SDL2/SDL_pixels.h> // for SDL_Color
 #include <string>            // for string
-#include <SDL2/SDL_stdinc.h> // for Uint32
 
 namespace core
 {
     class Card;
-}
-namespace core
-{
     class IGameController;
-}
-namespace core
-{
     class Pile;
-}
-namespace core
-{
     enum class PileGroup;
-}
+} // namespace core
 
 namespace sdl
 {
 
-    // Manages the hardware-accelerated 2D rendering window and mouse events.
-    // This class acts as the View in the MVC architecture. It queries the
-    // IGameController for the current game state and translates user mouse clicks
-    // into GameMove objects to pass back to the controller.
+    // Manages the hardware-accelerated 2D rendering window and user input events.
+    // Acts as the View in the MVC architecture: queries IGameController for the
+    // current game state and translates mouse/keyboard input into controller actions.
     class SDLView
     {
     public:
-        // Constructs the SDL GUI View.
+        // Constructs the SDL GUI View, initializes SDL subsystems, and loads assets.
         explicit SDLView(core::IGameController &controller);
 
-        // Cleans up SDL window, renderer, and texture resources safely.
+        // Cleans up SDL window, renderer, font, and texture resources safely.
         ~SDLView();
 
-        // Starts the main graphical game loop.
-        // This loop continually processes hardware events (like mouse and keyboard input)
-        // and triggers frame rendering until the application is closed.
+        // Starts the main graphical game loop (event polling, auto-complete ticks, rendering).
         void run();
 
     private:
-        core::IGameController &controller_; ///< The interface used to query state and attempt moves
+        // --- Layout Constants ---
+        static constexpr int WASTE_FAN_OFFSET = 25; ///< Horizontal pixel offset between fanned Waste cards in Draw-3 mode
+
+        // --- Core & SDL Resources ---
+        core::IGameController &controller_; ///< Interface used to query state and execute game actions
         SDL_Window *window_;                ///< Pointer to the OS-level application window
         SDL_Renderer *renderer_;            ///< Pointer to the GPU hardware-accelerated renderer
-        SDL_Texture *spriteSheet_;          ///< GPU texture holding the card images
-        TTF_Font *font_ = nullptr;          ///< Loaded TrueType font for on-screen UI text
-        bool isRunning_;                    ///< Flag to keep the main game loop executing
+        SDL_Texture *spriteSheet_;          ///< GPU texture holding the card sprite sheet
+        TTF_Font *font_ = nullptr;          ///< Loaded TrueType font for HUD and victory text
+        bool isRunning_;                    ///< Flag controlling the main game loop
 
+        // --- Game Timer State ---
+        Uint32 gameStartTime_ = 0;       ///< SDL tick timestamp when the current game started
+        Uint32 finalElapsedSeconds_ = 0; ///< Frozen elapsed time (in seconds) captured on victory
+        bool timerStopped_ = false;      ///< Prevents the timer from advancing after a win
+
+        // --- Input & Drag-and-Drop State ---
         // Data packet for a resolved screen click
         struct ClickTarget
         {
@@ -71,35 +69,33 @@ namespace sdl
             int cardIndex = -1;
         };
 
-        // --- Drag and Drop State ---
-        bool isDragging_ = false;
-        core::PileGroup dragGroup_;
-        int dragPileIndex_ = 0;
-        int dragCardIndex_ = -1;
+        bool isDragging_ = false;   ///< True while the player is actively dragging one or more cards
+        core::PileGroup dragGroup_; ///< Source pile group of the currently dragged card(s)
+        int dragPileIndex_ = 0;     ///< Source pile index of the currently dragged card(s)
+        int dragCardIndex_ = -1;    ///< Starting card index within the source pile being dragged
 
         // Mouse tracking & grab offsets (prevents top-left corner snapping)
-        int mouseX_ = 0;
-        int mouseY_ = 0;
-        int dragOffsetX_ = 0;
-        int dragOffsetY_ = 0;
+        int mouseX_ = 0;      ///< Current logical mouse X coordinate
+        int mouseY_ = 0;      ///< Current logical mouse Y coordinate
+        int dragOffsetX_ = 0; ///< Horizontal offset between cursor and grabbed card's top-left corner
+        int dragOffsetY_ = 0; ///< Vertical offset between cursor and grabbed card's top-left corner
 
-        // Helper methods
-        void processEvents();
-        void render();
+        // --- Core Loop & Event Handlers ---
+        void processEvents();                           // Polls SDL events and dispatches keyboard/mouse input
+        void handleMouseDown(int x, int y, int clicks); // Resolves clicks, double-clicks, and initiates card drags
+        void handleMouseUp(int x, int y);               // Resolves drop targets and attempts moves on release
+        void handleMouseMotion(int x, int y);           // Updates tracked cursor coordinates during drags
+        void clearDrag();                               // Resets all active drag-and-drop state safely
 
-        void clearDrag();
-        void handleMouseDown(int x, int y, int clicks);
-        void handleMouseUp(int x, int y);
-        void handleMouseMotion(int x, int y);
-        void renderDraggedCards();
-        void renderText(const std::string &text, int centerX, int centerY, SDL_Color color);
+        // --- Rendering Helpers ---
+        void render();                                                                       // Draws the table, piles, HUD, and win overlay
+        void renderDraggedCards();                                                           // Draws the currently dragged card(s) on top of all piles
+        void renderText(const std::string &text, int centerX, int centerY, SDL_Color color); // Renders centered text at the given logical coordinates
 
-        SDL_Rect getCardSpriteRect(const core::Card &card) const;
-        ClickTarget getClickTarget(int x, int y) const;
-        int getCardY(const core::Pile &tableau, int cardIndex) const;
-
-        Uint32 gameStartTime_ = 0;
-        Uint32 finalElapsedSeconds_ = 0;
-        bool timerStopped_ = false;
+        // --- Layout & Hit-Testing Helpers ---
+        SDL_Rect getCardSpriteRect(const core::Card &card) const;     // Maps a Card to its source rectangle on the sprite sheet
+        SDL_Rect getWasteTopCardRect() const;                         // Computes the screen rect of the top playable Waste card (handles Draw-3 fanning)
+        ClickTarget getClickTarget(int x, int y) const;               // Hit-tests logical screen coordinates against all interactive piles
+        int getCardY(const core::Pile &tableau, int cardIndex) const; // Computes the vertical screen position of a card in a Tableau column
     };
 } // namespace sdl

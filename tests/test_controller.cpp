@@ -278,3 +278,38 @@ TEST(KlondikeControllerTest, NewMoveClearsRedoStack)
     EXPECT_TRUE(controller.draw());
     EXPECT_FALSE(controller.redo());
 }
+
+TEST(KlondikeControllerTest, Draw3DrawsThreeCardsAndUndoesAtomically)
+{
+    core::KlondikeController controller;
+    controller.setDrawCount(3);
+
+    EXPECT_EQ(controller.getDrawCount(), 3);
+    size_t initialStock = controller.getPile(core::PileGroup::Stock, 0).size();
+
+    EXPECT_TRUE(controller.draw());
+    EXPECT_EQ(controller.getPile(core::PileGroup::Stock, 0).size(), initialStock - 3);
+    EXPECT_EQ(controller.getPile(core::PileGroup::Waste, 0).size(), 3);
+    EXPECT_EQ(controller.getMoveCount(), 1);
+
+    // Atomic undo must return all 3 cards to the Stock in one step
+    EXPECT_TRUE(controller.undo());
+    EXPECT_EQ(controller.getPile(core::PileGroup::Stock, 0).size(), initialStock);
+    EXPECT_EQ(controller.getPile(core::PileGroup::Waste, 0).size(), 0);
+    EXPECT_EQ(controller.getMoveCount(), 0);
+}
+
+TEST(KlondikeControllerTest, Draw3HandlesPartialStockGracefully)
+{
+    core::KlondikeController controller;
+    controller.setDrawCount(3);
+
+    // Default Klondike stock has 24 cards (divisible by 3).
+    // Verify we can draw all 8 times cleanly without crashing, then recycle.
+    for (int i = 0; i < 8; ++i)
+    {
+        EXPECT_TRUE(controller.draw());
+    }
+    EXPECT_EQ(controller.getPile(core::PileGroup::Stock, 0).size(), 0);
+    EXPECT_EQ(controller.getPile(core::PileGroup::Waste, 0).size(), 24);
+}

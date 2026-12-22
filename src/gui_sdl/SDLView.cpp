@@ -6,6 +6,7 @@
  *            This project is released under the MIT License.
  */
 
+#include <algorithm> // for min
 #include "SDLView.h"
 #include <SDL2/SDL.h>           // for SDL_Quit, SDL_Init, SDL_INIT_VIDEO
 #include <SDL2/SDL_blendmode.h> // for SDL_BlendMode
@@ -238,8 +239,18 @@ namespace sdl
                     if (controller_.redo())
                     {
                         clearDrag();
-                        std::cout << "Mode Redone!\n";
+                        std::cout << "Move Redone!\n";
                     }
+                }
+                else if (event.key.keysym.sym == SDLK_d)
+                {
+                    int nextMode = (controller_.getDrawCount() == 1) ? 3 : 1;
+                    controller_.setDrawCount(nextMode);
+                    clearDrag();
+                    gameStartTime_ = SDL_GetTicks();
+                    finalElapsedSeconds_ = 0;
+                    timerStopped_ = false;
+                    std::cout << "Switched to Draw-" << nextMode << " mode!\n";
                 }
 #ifndef NDEBUG
                 else if (event.key.keysym.sym == SDLK_F9)
@@ -314,7 +325,7 @@ namespace sdl
         }
 
         // --- Draw Waste ---
-        SDL_Rect wasteDest = {START_X + GAP_X, START_Y, RENDER_WIDTH, RENDER_HEIGHT};
+        SDL_Rect wasteBaseDest = {START_X + GAP_X, START_Y, RENDER_WIDTH, RENDER_HEIGHT};
         const auto &waste = controller_.getPile(core::PileGroup::Waste, 0);
         const auto &wasteCards = waste.getCards();
         size_t wasteDrawCount = wasteCards.size();
@@ -326,12 +337,24 @@ namespace sdl
 
         if (wasteDrawCount == 0)
         {
-            SDL_RenderCopy(renderer_, spriteSheet_, &emptySrc, &wasteDest);
+            SDL_RenderCopy(renderer_, spriteSheet_, &emptySrc, &wasteBaseDest);
         }
         else
         {
-            SDL_Rect src = getCardSpriteRect(wasteCards[wasteDrawCount - 1]);
-            SDL_RenderCopy(renderer_, spriteSheet_, &src, &wasteDest);
+            size_t maxVisible = (controller_.getDrawCount() == 3) ? 3 : 1;
+            size_t visibleCount = std::min(wasteDrawCount, maxVisible);
+            size_t startIdx = wasteDrawCount - visibleCount;
+
+            for (size_t i = 0; i < visibleCount; ++i)
+            {
+                SDL_Rect dst = {
+                    START_X + GAP_X + static_cast<int>(i) * WASTE_FAN_OFFSET,
+                    START_Y,
+                    RENDER_WIDTH,
+                    RENDER_HEIGHT};
+                SDL_Rect src = getCardSpriteRect(wasteCards[startIdx + i]);
+                SDL_RenderCopy(renderer_, spriteSheet_, &src, &dst);
+            }
         }
 
         // --- Draw Foundations ---
@@ -402,7 +425,8 @@ namespace sdl
 
         if (font_)
         {
-            std::string hudText = "Score: " + std::to_string(controller_.getScore()) +
+            std::string hudText = "Mode: Draw-" + std::to_string(controller_.getDrawCount()) +
+                                  "    Score: " + std::to_string(controller_.getScore()) +
                                   "    Moves: " + std::to_string(controller_.getMoveCount()) +
                                   "    Time: " + timeStr;
 
@@ -489,9 +513,10 @@ namespace sdl
             return target;
         }
 
-        // Check Waste
-        if (x >= START_X + GAP_X && x <= START_X + GAP_X + RENDER_WIDTH &&
-            y >= START_Y && y <= START_Y + RENDER_HEIGHT)
+// Check Waste
+        SDL_Rect wasteRect = getWasteTopCardRect();
+        if (x >= wasteRect.x && x <= wasteRect.x + wasteRect.w &&
+            y >= wasteRect.y && y <= wasteRect.y + wasteRect.h)
         {
             target.valid = true;
             target.group = core::PileGroup::Waste;
@@ -643,7 +668,9 @@ namespace sdl
         }
         else if (dragGroup_ == core::PileGroup::Waste)
         {
-            cardBaseX = START_X + GAP_X;
+            SDL_Rect wasteRect = getWasteTopCardRect();
+            cardBaseX = wasteRect.x;
+            cardBaseY = wasteRect.y;
         }
         else if (dragGroup_ == core::PileGroup::Foundation)
         {
@@ -738,5 +765,17 @@ namespace sdl
             y += (cards[i].isFaceUp() ? Y_OFFSET_FACEUP : Y_OFFSET_FACEDOWN);
         }
         return y;
+    }
+
+    SDL_Rect SDLView::getWasteTopCardRect() const
+    {
+        const auto &waste = controller_.getPile(core::PileGroup::Waste, 0);
+        size_t count = waste.getCards().size();
+        int visibleCount = (controller_.getDrawCount() == 3)
+                               ? static_cast<int>(std::min<size_t>(count, 3))
+                               : (count > 0 ? 1 : 0);
+
+        int topOffset = (visibleCount > 0) ? (visibleCount - 1) * WASTE_FAN_OFFSET : 0;
+        return {START_X + GAP_X + topOffset, START_Y, RENDER_WIDTH, RENDER_HEIGHT};
     }
 } // namespace sdl

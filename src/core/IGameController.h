@@ -66,8 +66,10 @@ namespace core
         // --------------------------------------------------------------------
         virtual bool attemptMove(const GameMove &move) = 0; // Attempts to execute a move requested by the View.
         virtual bool draw() = 0;                            // Specialized action for games with a drawable stock.
-        virtual bool undo() = 0;
-        virtual bool redo() { return false; }
+        virtual bool undo() = 0;                            // Reverts the game state to the previous snapshot.
+        virtual bool redo() { return false; }               // Reapplies the most recently undone game state.
+        virtual bool autoCompleteStep() { return false; }   // Executes a single automated move toward completing the game.
+        virtual void setDrawCount(int count) { (void)count; } // Configures how many cards are drawn from the stock per action (e.g., 1 or 3).
 
         // --------------------------------------------------------------------
         // State Interrogation (Read-Only)
@@ -75,13 +77,16 @@ namespace core
         virtual bool hasPileGroup(PileGroup group) const = 0;              // Checks if the specific game utilizes a particular pile group.
         virtual int getPileCount(PileGroup group) const = 0;               // Retrieves the number of piles within a specific group.
         virtual const Pile &getPile(PileGroup group, int index) const = 0; // Fetches a read-only reference to a specific pile for rendering.
-        virtual bool canAutoComplete() const { return false; }
-        virtual bool autoCompleteStep() { return false; }
-        virtual int getScore() const { return 0; }
-        virtual int getMoveCount() const { return 0; }
+        virtual bool canAutoComplete() const { return false; }             // Checks if all remaining cards can be automatically moved to foundations.
+        virtual int getScore() const { return 0; }                         // Retrieves the player's current score.
+        virtual int getMoveCount() const { return 0; }                     // Retrieves the total number of valid moves made in the current game.
+        virtual int getDrawCount() const { return 1; }                     // Retrieves the active stock draw count (defaults to Draw-1).
 
 #ifndef NDEBUG
-        virtual void loadDebugAlmostWonState() {}
+        // --------------------------------------------------------------------
+        // Debug Utilities
+        // --------------------------------------------------------------------
+        virtual void loadDebugAlmostWonState() {} // Loads a deterministic almost-won board for rapid Auto-Complete QA (Debug builds only).
 #endif
     };
 } // namespace core

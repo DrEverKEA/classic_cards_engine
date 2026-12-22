@@ -38,6 +38,8 @@ namespace core
         bool draw() override;                            // Specialized action for games with a drawable stock.
         bool undo() override;                            // Reverts the board, score, and move count to the previous state.
         bool redo() override;                            // Reapplies the most recently undone game state.
+        bool autoCompleteStep() override;                // Executes a single automated move toward completing the game.
+        void setDrawCount(int count) override;           // Configures how many cards are drawn from the stock per action (e.g., 1 or 3).
 
         // --------------------------------------------------------------------
         // State Interrogation (Read-Only)
@@ -46,9 +48,9 @@ namespace core
         int getPileCount(PileGroup group) const override;               // Retrieves the number of piles within a specific group.
         const Pile &getPile(PileGroup group, int index) const override; // Fetches a read-only reference to a specific pile for rendering.
         bool canAutoComplete() const override;                          // Checks if all remaining cards can be automatically moved to foundations.
-        bool autoCompleteStep() override;                               // Executes a single automated move toward completing the game.
         int getScore() const override { return score_; }                // Retrieves the player's current score.
         int getMoveCount() const override { return moveCount_; }        // Retrieves the total number of valid moves made in the current game.
+        int getDrawCount() const override { return drawCount_; }        // Retrieves the active stock draw count (defaults to Draw-1).
 
         // --------------------------------------------------------------------
         // State Injection & Debug Utilities
@@ -74,6 +76,7 @@ namespace core
         int moveCount_ = 0;
         std::vector<GameState> history_;
         std::vector<GameState> redoStack_;
+        int drawCount_ = 1; // 1 for Draw-1, 3 for Draw-3
     };
 
 } // namespace core
