@@ -107,3 +107,4 @@ The CLI accepts text commands to move cards around the board. Enter a command an
 * **[2026-12-14]** Add Move Counter, Game Timer HUD, and IWYU header cleanup
 * **[2026-12-14]** Add Redo stack (Y key) with Memento timeline-branching support
 * **[2026-12-22]** Add Draw-3 mode with fanned Waste rendering, hit-testing, and HUD toggle
+* **[2026-12-23]** Add Hint System (H key) with priority heuristic and upgrade to C++17
