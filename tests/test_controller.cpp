@@ -10,11 +10,13 @@
 #include "../src/core/Card.h"                  // for Card, Rank, Suit
 #include "core/IGameController.h"              // for PileGroup, GameMove
 #include "core/Pile.h"                         // for Pile
-#include "games/klondike/KlondikeBoard.h"       // for KlondikeBoard
+#include "games/klondike/KlondikeBoard.h"      // for KlondikeBoard
 #include "games/klondike/KlondikeController.h" // for KlondikeController
 #include "games/klondike/KlondikeRules.h"      // for KlondikeRules
 #include "gtest/gtest.h"                       // for AssertionResult, Message
 #include <stddef.h>                            // for size_t
+#include <array>                                // for array
+#include <optional>                             // for optional
 
 using namespace core;
 
@@ -339,4 +341,34 @@ TEST(KlondikeControllerTest, Draw3WithFewerThanThreeCardsInStockDrawsRemaining)
     EXPECT_EQ(controller.getPile(core::PileGroup::Stock, 0).size(), 2);
     EXPECT_EQ(controller.getPile(core::PileGroup::Waste, 0).size(), 0);
     EXPECT_EQ(controller.getMoveCount(), 0);
+}
+
+TEST(KlondikeControllerTest, HintPrioritizesFoundationOverTableau)
+{
+    core::KlondikeController controller;
+    controller.loadDebugAlmostWonState();
+
+    auto hint = controller.getHint();
+    ASSERT_TRUE(hint.has_value());
+    EXPECT_EQ(hint->destGroup, core::PileGroup::Foundation);
+}
+
+TEST(KlondikeControllerTest, HintIgnoresPointlessKingToEmptyColumnLoop)
+{
+    core::KlondikeBoard board;
+    // Empty all piles so only a single face-up King sits at index 0 of Tableau 0
+    while (!board.getStock().isEmpty())
+        board.getStock().removeCard();
+    for (int i = 0; i < 7; ++i)
+    {
+        while (!board.getTableaus()[i].isEmpty())
+            board.getTableaus()[i].removeCard();
+    }
+    board.getTableaus()[0].addCard(core::Card(core::Rank::King, core::Suit::Spades, true));
+
+    core::KlondikeController controller;
+    controller.setBoard(board);
+
+    // Moving King from Tableau 0 (index 0) to empty Tableau 1 is a useless loop
+    EXPECT_FALSE(controller.getHint().has_value());
 }

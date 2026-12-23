@@ -15,13 +15,13 @@
 #include <SDL2/SDL_ttf.h>    // for TTF_Font
 #include <SDL2/SDL_video.h>  // for SDL_Window
 #include <string>            // for string
+#include <optional>
+#include "core/IGameController.h"
 
 namespace core
 {
     class Card;
-    class IGameController;
     class Pile;
-    enum class PileGroup;
 } // namespace core
 
 namespace sdl
@@ -80,6 +80,11 @@ namespace sdl
         int dragOffsetX_ = 0; ///< Horizontal offset between cursor and grabbed card's top-left corner
         int dragOffsetY_ = 0; ///< Vertical offset between cursor and grabbed card's top-left corner
 
+        // --- Hint System State ---
+        static constexpr Uint32 HINT_DURATION_MS = 2000; // How long a visual hint highlight stays on screen
+        std::optional<core::GameMove> activeHint_;       // Currently displayed hint move, if any
+        Uint32 hintStartTime_ = 0;                       // SDL tick timestamp when the current hint was triggered
+
         // --- Core Loop & Event Handlers ---
         void processEvents();                           // Polls SDL events and dispatches keyboard/mouse input
         void handleMouseDown(int x, int y, int clicks); // Resolves clicks, double-clicks, and initiates card drags
@@ -91,6 +96,8 @@ namespace sdl
         void render();                                                                       // Draws the table, piles, HUD, and win overlay
         void renderDraggedCards();                                                           // Draws the currently dragged card(s) on top of all piles
         void renderText(const std::string &text, int centerX, int centerY, SDL_Color color); // Renders centered text at the given logical coordinates
+        void renderHint();                                                                   // Draws highlight borders for the active hint
+        void drawThickRect(const SDL_Rect &rect, SDL_Color color, int thickness);            // Draws a multi-pixel outline rectangle
 
         // --- Layout & Hit-Testing Helpers ---
         SDL_Rect getCardSpriteRect(const core::Card &card) const;     // Maps a Card to its source rectangle on the sprite sheet

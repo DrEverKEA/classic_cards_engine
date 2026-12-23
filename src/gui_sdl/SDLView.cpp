@@ -221,6 +221,7 @@ namespace sdl
                 {
                     controller_.resetGame();
                     clearDrag();
+                    activeHint_.reset();
                     gameStartTime_ = SDL_GetTicks();
                     finalElapsedSeconds_ = 0;
                     timerStopped_ = false;
@@ -231,6 +232,7 @@ namespace sdl
                     if (controller_.undo())
                     {
                         clearDrag();
+                        activeHint_.reset();
                         std::cout << "Move Undone!\n";
                     }
                 }
@@ -239,6 +241,7 @@ namespace sdl
                     if (controller_.redo())
                     {
                         clearDrag();
+                        activeHint_.reset();
                         std::cout << "Move Redone!\n";
                     }
                 }
@@ -247,16 +250,31 @@ namespace sdl
                     int nextMode = (controller_.getDrawCount() == 1) ? 3 : 1;
                     controller_.setDrawCount(nextMode);
                     clearDrag();
+                    activeHint_.reset();
                     gameStartTime_ = SDL_GetTicks();
                     finalElapsedSeconds_ = 0;
                     timerStopped_ = false;
                     std::cout << "Switched to Draw-" << nextMode << " mode!\n";
+                }
+                else if (event.key.keysym.sym == SDLK_h)
+                {
+                    activeHint_ = controller_.getHint();
+                    if (activeHint_.has_value())
+                    {
+                        hintStartTime_ = SDL_GetTicks();
+                        std::cout << "Hint displayed!\n";
+                    }
+                    else
+                    {
+                        std::cout << "No valid moves available!\n";
+                    }
                 }
 #ifndef NDEBUG
                 else if (event.key.keysym.sym == SDLK_F9)
                 {
                     controller_.loadDebugAlmostWonState();
                     clearDrag();
+                    activeHint_.reset();
                     gameStartTime_ = SDL_GetTicks();
                     finalElapsedSeconds_ = 0;
                     timerStopped_ = false;
@@ -405,6 +423,7 @@ namespace sdl
             }
         }
 
+        renderHint();
         renderDraggedCards();
 
         // --- HUD: Timer, Score & Moves ---
@@ -513,7 +532,7 @@ namespace sdl
             return target;
         }
 
-// Check Waste
+        // Check Waste
         SDL_Rect wasteRect = getWasteTopCardRect();
         if (x >= wasteRect.x && x <= wasteRect.x + wasteRect.w &&
             y >= wasteRect.y && y <= wasteRect.y + wasteRect.h)
@@ -604,6 +623,8 @@ namespace sdl
         // Freeze inputs if the engine says we won!
         if (controller_.isGameWon())
             return;
+
+        activeHint_.reset();
 
         ClickTarget target = getClickTarget(x, y);
 
@@ -777,5 +798,74 @@ namespace sdl
 
         int topOffset = (visibleCount > 0) ? (visibleCount - 1) * WASTE_FAN_OFFSET : 0;
         return {START_X + GAP_X + topOffset, START_Y, RENDER_WIDTH, RENDER_HEIGHT};
+    }
+
+    void SDLView::drawThickRect(const SDL_Rect &rect, SDL_Color color, int thickness)
+    {
+        SDL_SetRenderDrawColor(renderer_, color.r, color.g, color.b, color.a);
+        for (int i = 0; i < thickness; ++i)
+        {
+            SDL_Rect r = {rect.x - i, rect.y - i, rect.w + 2 * i, rect.h + 2 * i};
+            SDL_RenderDrawRect(renderer_, &r);
+        }
+    }
+
+    void SDLView::renderHint()
+    {
+        if (!activeHint_.has_value())
+            return;
+
+        if (SDL_GetTicks() - hintStartTime_ >= HINT_DURATION_MS)
+        {
+            activeHint_.reset();
+            return;
+        }
+
+        const auto &hint = *activeHint_;
+        SDL_Color srcColor = {255, 230, 0, 255}; // Bright Gold for Source
+        SDL_Color dstColor = {0, 220, 255, 255}; // Bright Cyan for Destination
+
+        // Helper lambda to compute the highlight rect for a pile
+        auto getRect = [&](core::PileGroup group, int index, int cardCount, bool isSource) -> SDL_Rect
+        {
+            if (group == core::PileGroup::Stock)
+                return {START_X, START_Y, RENDER_WIDTH, RENDER_HEIGHT};
+
+            if (group == core::PileGroup::Waste)
+                return getWasteTopCardRect();
+
+            if (group == core::PileGroup::Foundation)
+                return {START_X + (3 + index) * GAP_X, START_Y, RENDER_WIDTH, RENDER_HEIGHT};
+
+            // Tableau
+            const auto &tab = controller_.getPile(core::PileGroup::Tableau, index);
+            int tabX = START_X + index * GAP_X;
+            if (tab.isEmpty())
+                return {tabX, TABLEAU_Y, RENDER_WIDTH, RENDER_HEIGHT};
+
+            int total = static_cast<int>(tab.getCards().size());
+            if (isSource)
+            {
+                int startIdx = std::max(0, total - cardCount);
+                int topY = getCardY(tab, startIdx);
+                int bottomY = getCardY(tab, total - 1) + RENDER_HEIGHT;
+                return {tabX, topY, RENDER_WIDTH, bottomY - topY};
+            }
+            else
+            {
+                int topY = getCardY(tab, total - 1);
+                return {tabX, topY, RENDER_WIDTH, RENDER_HEIGHT};
+            }
+        };
+
+        SDL_Rect srcRect = getRect(hint.sourceGroup, hint.sourceIndex, hint.cardCount, true);
+        drawThickRect(srcRect, srcColor, 4);
+
+        // For Stock draw fallback, only highlight the Stock pile
+        if (hint.sourceGroup != core::PileGroup::Stock)
+        {
+            SDL_Rect dstRect = getRect(hint.destGroup, hint.destIndex, 1, false);
+            drawThickRect(dstRect, dstColor, 4);
+        }
     }
 } // namespace sdl

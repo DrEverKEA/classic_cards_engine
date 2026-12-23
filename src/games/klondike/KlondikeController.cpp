@@ -16,6 +16,7 @@
 #include "core/IGameController.h" // for GameMove, PileGroup
 #include <utility>
 #include <algorithm> // for std::max
+#include <optional>  // for optional, nullopt, nullopt_t
 
 namespace core
 {
@@ -378,6 +379,128 @@ namespace core
             drawCount_ = validCount;
             resetGame();
         }
+    }
+
+    std::optional<GameMove> KlondikeController::getHint() const
+    {
+        if (isGameWon())
+            return std::nullopt;
+
+        const auto &waste = board_.getWaste();
+        const auto &tableaus = board_.getTableaus();
+        const auto &foundations = board_.getFoundations();
+
+        // --- TIER 1: Move to Foundation (Tableau or Waste) ---
+        for (int t = 0; t < 7; ++t)
+        {
+            const auto &tab = tableaus[t];
+            if (tab.isEmpty())
+                continue;
+            const Card &topCard = tab.getTopCard();
+            for (int f = 0; f < 4; ++f)
+            {
+                if (KlondikeRules::canMoveToFoundation(topCard, foundations[f]))
+                {
+                    return GameMove(PileGroup::Tableau, t, PileGroup::Foundation, f, 1);
+                }
+            }
+        }
+
+        if (!waste.isEmpty())
+        {
+            const Card &topCard = waste.getTopCard();
+            for (int f = 0; f < 4; ++f)
+            {
+                if (KlondikeRules::canMoveToFoundation(topCard, foundations[f]))
+                {
+                    return GameMove(PileGroup::Waste, 0, PileGroup::Foundation, f, 1);
+                }
+            }
+        }
+
+        // --- TIER 2: Tableau -> Tableau that reveals a face-down card ---
+        for (int src = 0; src < 7; ++src)
+        {
+            const auto &cards = tableaus[src].getCards();
+            if (cards.empty())
+                continue;
+
+            // Find the lowest (first) face-up card in this column
+            int firstFaceUpIdx = -1;
+            for (int i = 0; i < static_cast<int>(cards.size()); ++i)
+            {
+                if (cards[i].isFaceUp())
+                {
+                    firstFaceUpIdx = i;
+                    break;
+                }
+            }
+
+            // Only Tier 2 if there is actually a face-down card underneath to reveal
+            if (firstFaceUpIdx <= 0)
+                continue;
+
+            const Card &movingCard = cards[firstFaceUpIdx];
+            int count = static_cast<int>(cards.size()) - firstFaceUpIdx;
+
+            for (int dst = 0; dst < 7; ++dst)
+            {
+                if (src == dst)
+                    continue;
+                if (KlondikeRules::canMoveToTableau(movingCard, tableaus[dst]))
+                {
+                    return GameMove(PileGroup::Tableau, src, PileGroup::Tableau, dst, count);
+                }
+            }
+        }
+
+        // --- TIER 3: Waste -> Tableau ---
+        if (!waste.isEmpty())
+        {
+            const Card &topCard = waste.getTopCard();
+            for (int dst = 0; dst < 7; ++dst)
+            {
+                if (KlondikeRules::canMoveToTableau(topCard, tableaus[dst]))
+                {
+                    return GameMove(PileGroup::Waste, 0, PileGroup::Tableau, dst, 1);
+                }
+            }
+        }
+
+        // --- TIER 4: Meaningful Tableau -> Tableau (frees a column, no King-to-empty loop) ---
+        for (int src = 0; src < 7; ++src)
+        {
+            const auto &cards = tableaus[src].getCards();
+            if (cards.empty() || !cards[0].isFaceUp())
+                continue;
+
+            const Card &baseCard = cards[0];
+            int count = static_cast<int>(cards.size());
+
+            for (int dst = 0; dst < 7; ++dst)
+            {
+                if (src == dst)
+                    continue;
+                const auto &dstTab = tableaus[dst];
+
+                // Anti-loop guard: never move a King from an empty base to another empty column
+                if (baseCard.getRank() == Rank::King && dstTab.isEmpty())
+                    continue;
+
+                if (KlondikeRules::canMoveToTableau(baseCard, dstTab))
+                {
+                    return GameMove(PileGroup::Tableau, src, PileGroup::Tableau, dst, count);
+                }
+            }
+        }
+
+        // --- TIER 5: Stock Draw / Recycle Fallback ---
+        if (!board_.getStock().isEmpty() || !waste.isEmpty())
+        {
+            return GameMove(PileGroup::Stock, 0, PileGroup::Waste, 0, 1);
+        }
+
+        return std::nullopt;
     }
 
 #ifndef NDEBUG

@@ -51,6 +51,7 @@ namespace core
         int getScore() const override { return score_; }                // Retrieves the player's current score.
         int getMoveCount() const override { return moveCount_; }        // Retrieves the total number of valid moves made in the current game.
         int getDrawCount() const override { return drawCount_; }        // Retrieves the active stock draw count (defaults to Draw-1).
+        std::optional<GameMove> getHint() const override;               // Computes the highest-priority legal move for the current board.
 
         // --------------------------------------------------------------------
         // State Injection & Debug Utilities
