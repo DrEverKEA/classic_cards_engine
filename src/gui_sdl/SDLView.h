@@ -1,6 +1,6 @@
 /**
  * @file SDLView.h
- * @brief Defines the Graphical User Interface (GUI) view using SDL2 for the Klondike game.
+ * @brief Defines the Graphical User Interface (GUI) view using SDL2 for card games conforming to IGameController.
  *
  * @copyright Copyright (c) 2026. All rights reserved.
  *            This project is released under the MIT License.
@@ -43,8 +43,19 @@ namespace sdl
         void run();
 
     private:
-        // --- Layout Constants ---
-        static constexpr int WASTE_FAN_OFFSET = 25; ///< Horizontal pixel offset between fanned Waste cards in Draw-3 mode
+        // --- Dynamic Layout Snapshot ---
+        struct BoardLayout
+        {
+            int columns = 7;            ///< Max horizontal columns across top and tableau rows
+            int startX = 74;            ///< Leftmost column X coordinate (centered in logical viewport)
+            int gapX = 130;             ///< Horizontal distance between consecutive column origins
+            int cardWidth = 96;         ///< Rendered card width in logical pixels
+            int cardHeight = 96;        ///< Rendered card height in logical pixels (1:1 aspect ratio)
+            int wasteFanOffset = 25;    ///< Horizontal fan step for Draw-3 Waste cards (scales with cardWidth)
+            int stockCol = 0;           ///< Column index for Stock (-1 if absent)
+            int wasteCol = 1;           ///< Column index for Waste (-1 if absent)
+            int foundationStartCol = 3; ///< First right-aligned column index for Foundations
+        };
 
         // --- Core & SDL Resources ---
         core::IGameController &controller_; ///< Interface used to query state and execute game actions
@@ -93,16 +104,18 @@ namespace sdl
         void clearDrag();                               // Resets all active drag-and-drop state safely
 
         // --- Rendering Helpers ---
-        void render();                                                                       // Draws the table, piles, HUD, and win overlay
-        void renderDraggedCards();                                                           // Draws the currently dragged card(s) on top of all piles
-        void renderText(const std::string &text, int centerX, int centerY, SDL_Color color); // Renders centered text at the given logical coordinates
-        void renderHint();                                                                   // Draws highlight borders for the active hint
+        void render();                                                                       // Draws the table, piles, HUD, hint, and win overlay
+        void renderDraggedCards(const BoardLayout &layout);                                  // Draws the currently dragged card(s) on top of all piles
+        void renderHint(const BoardLayout &layout);                                          // Draws highlight borders for the active hint
         void drawThickRect(const SDL_Rect &rect, SDL_Color color, int thickness);            // Draws a multi-pixel outline rectangle
+        void renderText(const std::string &text, int centerX, int centerY, SDL_Color color); // Renders centered text at the given logical coordinates
 
         // --- Layout & Hit-Testing Helpers ---
-        SDL_Rect getCardSpriteRect(const core::Card &card) const;     // Maps a Card to its source rectangle on the sprite sheet
-        SDL_Rect getWasteTopCardRect() const;                         // Computes the screen rect of the top playable Waste card (handles Draw-3 fanning)
-        ClickTarget getClickTarget(int x, int y) const;               // Hit-tests logical screen coordinates against all interactive piles
-        int getCardY(const core::Pile &tableau, int cardIndex) const; // Computes the vertical screen position of a card in a Tableau column
+        BoardLayout computeLayout() const;                                                           // Computes centered column geometry for the active game
+        SDL_Rect getPileBaseRect(const BoardLayout &layout, core::PileGroup group, int index) const; // Single source of truth for pile origin rects
+        SDL_Rect getCardSpriteRect(const core::Card &card) const;                                    // Maps a Card to its source rectangle on the sprite sheet
+        SDL_Rect getWasteTopCardRect(const BoardLayout &layout) const;                               // Computes the screen rect of the top playable Waste card
+        ClickTarget getClickTarget(int x, int y) const;                                              // Hit-tests logical screen coordinates against all active piles
+        int getCardY(const core::Pile &tableau, int cardIndex) const;                                // Computes the vertical screen position of a card in a Tableau column
     };
 } // namespace sdl

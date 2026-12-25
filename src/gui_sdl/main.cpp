@@ -9,7 +9,7 @@
 #include "games/klondike/KlondikeController.h"
 #include "SDLView.h"
 
-int main(int argc, char* argv[])
+int main()
 {
     // 1. Initialize the Model/Controller (The Brain)
     core::KlondikeController controller;

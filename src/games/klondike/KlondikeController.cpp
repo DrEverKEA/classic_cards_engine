@@ -31,7 +31,6 @@ namespace core
         score_ = 0;
         moveCount_ = 0;
         history_.clear();
-        redoStack_.clear();
     }
 
     void KlondikeController::resetGame()
@@ -40,7 +39,6 @@ namespace core
         score_ = 0;
         moveCount_ = 0;
         history_.clear();
-        redoStack_.clear();
     }
 
     void KlondikeController::setBoard(const KlondikeBoard &board)
@@ -49,34 +47,29 @@ namespace core
         score_ = 0;
         moveCount_ = 0;
         history_.clear();
-        redoStack_.clear();
     }
 
     bool KlondikeController::undo()
     {
-        if (history_.empty())
+        auto prev = history_.undo(GameState{board_, score_, moveCount_});
+        if (!prev.has_value())
             return false;
 
-        redoStack_.push_back(GameState{board_, score_, moveCount_});
-
-        board_ = history_.back().board;
-        score_ = history_.back().score;
-        moveCount_ = history_.back().moveCount;
-        history_.pop_back();
+        board_ = std::move(prev->board);
+        score_ = prev->score;
+        moveCount_ = prev->moveCount;
         return true;
     }
 
     bool KlondikeController::redo()
     {
-        if (redoStack_.empty())
+        auto next = history_.redo(GameState{board_, score_, moveCount_});
+        if (!next.has_value())
             return false;
 
-        history_.push_back(GameState{board_, score_, moveCount_});
-
-        board_ = redoStack_.back().board;
-        score_ = redoStack_.back().score;
-        moveCount_ = redoStack_.back().moveCount;
-        redoStack_.pop_back();
+        board_ = std::move(next->board);
+        score_ = next->score;
+        moveCount_ = next->moveCount;
         return true;
     }
 
@@ -114,8 +107,7 @@ namespace core
             }
 
             ++moveCount_;
-            history_.push_back(std::move(snapshot));
-            redoStack_.clear();
+            history_.push(std::move(snapshot));
             return true;
         }
         else if (!waste.isEmpty())
@@ -131,8 +123,7 @@ namespace core
             // Classic Klondike: -100 in Draw-1, -20 in Draw-3
             addScore(drawCount_ == 3 ? -20 : -100);
             ++moveCount_;
-            history_.push_back(std::move(snapshot));
-            redoStack_.clear();
+            history_.push(std::move(snapshot));
             return true;
         }
         return false; // Both are empty
@@ -242,8 +233,8 @@ namespace core
                 board_.getTableaus()[move.destIndex].addCard(board_.getWaste().removeCard());
                 addScore(5);
                 ++moveCount_;
-                history_.push_back(std::move(snapshot));
-                redoStack_.clear();
+                history_.push(std::move(snapshot));
+
                 return true;
             }
         }
@@ -262,8 +253,8 @@ namespace core
                 board_.getFoundations()[move.destIndex].addCard(board_.getWaste().removeCard());
                 addScore(10);
                 ++moveCount_;
-                history_.push_back(std::move(snapshot));
-                redoStack_.clear();
+                history_.push(std::move(snapshot));
+
                 return true;
             }
         }
@@ -294,8 +285,8 @@ namespace core
                 }
                 addScore(10);
                 ++moveCount_;
-                history_.push_back(std::move(snapshot));
-                redoStack_.clear();
+                history_.push(std::move(snapshot));
+
                 return true;
             }
         }
@@ -338,8 +329,8 @@ namespace core
                 }
                 addScore(5);
                 ++moveCount_;
-                history_.push_back(std::move(snapshot));
-                redoStack_.clear();
+                history_.push(std::move(snapshot));
+
                 return true;
             }
         }
@@ -362,8 +353,8 @@ namespace core
                 board_.getTableaus()[move.destIndex].addCard(sourcePile.removeCard());
                 addScore(-15);
                 ++moveCount_;
-                history_.push_back(std::move(snapshot));
-                redoStack_.clear();
+                history_.push(std::move(snapshot));
+
                 return true;
             }
         }

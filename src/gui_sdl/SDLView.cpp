@@ -31,6 +31,7 @@
 #include "core/Card.h"            // for Card, Suit
 #include "core/IGameController.h" // for PileGroup, IGameController, GameMove
 #include "core/Pile.h"            // for Pile
+#include <string>
 
 namespace
 {
@@ -42,14 +43,17 @@ namespace
     constexpr int CARD_BACK_ROW = 1;
 
     // Render Layout Configuration
-    constexpr int RENDER_WIDTH = 96;
-    constexpr int RENDER_HEIGHT = 96;
-    constexpr int START_X = 60;
+    constexpr int LOGICAL_WIDTH = 1024;
+    constexpr int LOGICAL_HEIGHT = 768;
+    constexpr int MARGIN_X = 40;
+    constexpr int MAX_CARD_WIDTH = 96;
+    constexpr int MAX_COL_SPACING = 34;
+    constexpr int MIN_COL_SPACING = 12;
     constexpr int START_Y = 50;
-    constexpr int GAP_X = 130;
     constexpr int TABLEAU_Y = 180;
     constexpr int Y_OFFSET_FACEDOWN = 28;
     constexpr int Y_OFFSET_FACEUP = 38;
+    constexpr int BASE_WASTE_FAN_OFFSET = 25;
 } // anonymous namespace
 
 namespace sdl
@@ -85,7 +89,7 @@ namespace sdl
 
         // Create the SDL_Window: Center the window on the screen and set a resolution of 1024x768.
         window_ = SDL_CreateWindow(
-            "Klondike Solitaire",
+            controller_.getGameTitle().c_str(),
             SDL_WINDOWPOS_CENTERED,
             SDL_WINDOWPOS_CENTERED,
             1024,
@@ -245,7 +249,7 @@ namespace sdl
                         std::cout << "Move Redone!\n";
                     }
                 }
-                else if (event.key.keysym.sym == SDLK_d)
+                else if (event.key.keysym.sym == SDLK_d && controller_.supportsDrawMode())
                 {
                     int nextMode = (controller_.getDrawCount() == 1) ? 3 : 1;
                     controller_.setDrawCount(nextMode);
@@ -319,112 +323,125 @@ namespace sdl
 
         // Draw the Green Felt only over the 1024x768 logical game area
         SDL_SetRenderDrawColor(renderer_, 35, 120, 65, 255);
-        SDL_Rect feltRect = {0, 0, 1024, 768};
+        SDL_Rect feltRect = {0, 0, LOGICAL_WIDTH, LOGICAL_HEIGHT};
         SDL_RenderFillRect(renderer_, &feltRect);
+        const BoardLayout layout = computeLayout();
 
         // The blank card outline on the sprite sheet for empty piles (Row 0, Col 13)
         SDL_Rect emptySrc = {EMPTY_SLOT_COL * SPRITE_SIZE, EMPTY_SLOT_ROW * SPRITE_SIZE, SPRITE_SIZE, SPRITE_SIZE};
 
         // --- Draw Stock ---
-        SDL_Rect stockDest = {START_X, START_Y, RENDER_WIDTH, RENDER_HEIGHT};
-        const auto &stock = controller_.getPile(core::PileGroup::Stock, 0);
+        if (layout.stockCol >= 0)
+        {
+            SDL_Rect stockDest = getPileBaseRect(layout, core::PileGroup::Stock, 0);
+            const auto &stock = controller_.getPile(core::PileGroup::Stock, 0);
 
-        if (stock.isEmpty())
-        {
-            SDL_RenderCopy(renderer_, spriteSheet_, &emptySrc, &stockDest);
-        }
-        else
-        {
-            for (const auto &card : stock.getCards())
+            if (stock.isEmpty())
             {
-                SDL_Rect src = getCardSpriteRect(card);
-                SDL_RenderCopy(renderer_, spriteSheet_, &src, &stockDest);
+                SDL_RenderCopy(renderer_, spriteSheet_, &emptySrc, &stockDest);
+            }
+            else
+            {
+                for (const auto &card : stock.getCards())
+                {
+                    SDL_Rect src = getCardSpriteRect(card);
+                    SDL_RenderCopy(renderer_, spriteSheet_, &src, &stockDest);
+                }
             }
         }
 
         // --- Draw Waste ---
-        SDL_Rect wasteBaseDest = {START_X + GAP_X, START_Y, RENDER_WIDTH, RENDER_HEIGHT};
-        const auto &waste = controller_.getPile(core::PileGroup::Waste, 0);
-        const auto &wasteCards = waste.getCards();
-        size_t wasteDrawCount = wasteCards.size();
-
-        if (isDragging_ && dragGroup_ == core::PileGroup::Waste && wasteDrawCount > 0)
+        if (layout.wasteCol >= 0)
         {
-            wasteDrawCount--; // Hide top card while dragging
-        }
+            SDL_Rect wasteBaseDest = getPileBaseRect(layout, core::PileGroup::Waste, 0);
+            const auto &waste = controller_.getPile(core::PileGroup::Waste, 0);
+            const auto &wasteCards = waste.getCards();
+            size_t wasteDrawCount = wasteCards.size();
 
-        if (wasteDrawCount == 0)
-        {
-            SDL_RenderCopy(renderer_, spriteSheet_, &emptySrc, &wasteBaseDest);
-        }
-        else
-        {
-            size_t maxVisible = (controller_.getDrawCount() == 3) ? 3 : 1;
-            size_t visibleCount = std::min(wasteDrawCount, maxVisible);
-            size_t startIdx = wasteDrawCount - visibleCount;
-
-            for (size_t i = 0; i < visibleCount; ++i)
+            if (isDragging_ && dragGroup_ == core::PileGroup::Waste && wasteDrawCount > 0)
             {
-                SDL_Rect dst = {
-                    START_X + GAP_X + static_cast<int>(i) * WASTE_FAN_OFFSET,
-                    START_Y,
-                    RENDER_WIDTH,
-                    RENDER_HEIGHT};
-                SDL_Rect src = getCardSpriteRect(wasteCards[startIdx + i]);
-                SDL_RenderCopy(renderer_, spriteSheet_, &src, &dst);
+                wasteDrawCount--; // Hide top card while dragging
+            }
+
+            if (wasteDrawCount == 0)
+            {
+                SDL_RenderCopy(renderer_, spriteSheet_, &emptySrc, &wasteBaseDest);
+            }
+            else
+            {
+                size_t maxVisible = (controller_.getDrawCount() == 3) ? 3 : 1;
+                size_t visibleCount = std::min(wasteDrawCount, maxVisible);
+                size_t startIdx = wasteDrawCount - visibleCount;
+
+                for (size_t i = 0; i < visibleCount; ++i)
+                {
+                    SDL_Rect dst = {
+                        wasteBaseDest.x + static_cast<int>(i) * layout.wasteFanOffset,
+                        wasteBaseDest.y,
+                        layout.cardWidth,
+                        layout.cardHeight};
+                    SDL_Rect src = getCardSpriteRect(wasteCards[startIdx + i]);
+                    SDL_RenderCopy(renderer_, spriteSheet_, &src, &dst);
+                }
             }
         }
 
         // --- Draw Foundations ---
-        for (int i = 0; i < 4; ++i)
+        if (controller_.hasPileGroup(core::PileGroup::Foundation))
         {
-            SDL_Rect foundationDest = {START_X + (3 + i) * GAP_X, START_Y, RENDER_WIDTH, RENDER_HEIGHT};
-            const auto &foundation = controller_.getPile(core::PileGroup::Foundation, i);
-            const auto &foundationCards = foundation.getCards();
-            size_t foundationDrawCount = foundationCards.size();
+            const int foundationCount = controller_.getPileCount(core::PileGroup::Foundation);
+            for (int i = 0; i < foundationCount; ++i)
+            {
+                SDL_Rect foundationDest = getPileBaseRect(layout, core::PileGroup::Foundation, i);
+                const auto &foundation = controller_.getPile(core::PileGroup::Foundation, i);
+                const auto &foundationCards = foundation.getCards();
+                size_t foundationDrawCount = foundationCards.size();
 
-            if (isDragging_ && dragGroup_ == core::PileGroup::Foundation && dragPileIndex_ == i && foundationDrawCount > 0)
-            {
-                foundationDrawCount--; // Hide top card while dragging
-            }
+                if (isDragging_ && dragGroup_ == core::PileGroup::Foundation && dragPileIndex_ == i && foundationDrawCount > 0)
+                {
+                    foundationDrawCount--; // Hide top card while dragging
+                }
 
-            if (foundationDrawCount == 0)
-            {
-                SDL_RenderCopy(renderer_, spriteSheet_, &emptySrc, &foundationDest);
-            }
-            else
-            {
-                SDL_Rect src = getCardSpriteRect(foundationCards[foundationDrawCount - 1]);
-                SDL_RenderCopy(renderer_, spriteSheet_, &src, &foundationDest);
+                if (foundationDrawCount == 0)
+                {
+                    SDL_RenderCopy(renderer_, spriteSheet_, &emptySrc, &foundationDest);
+                }
+                else
+                {
+                    SDL_Rect src = getCardSpriteRect(foundationCards[foundationDrawCount - 1]);
+                    SDL_RenderCopy(renderer_, spriteSheet_, &src, &foundationDest);
+                }
             }
         }
 
         // --- Draw Tableaus ---
-        for (int i = 0; i < 7; ++i)
+        if (controller_.hasPileGroup(core::PileGroup::Tableau))
         {
-            int tabX = START_X + i * GAP_X;
-            const auto &tableau = controller_.getPile(core::PileGroup::Tableau, i);
-            const auto &cards = tableau.getCards();
-
-            for (size_t c = 0; c < cards.size(); ++c)
+            const int tableauCount = controller_.getPileCount(core::PileGroup::Tableau);
+            for (int i = 0; i < tableauCount; ++i)
             {
-                // Skip cards currently being dragged
-                if (isDragging_ && dragGroup_ == core::PileGroup::Tableau &&
-                    dragPileIndex_ == i && c >= static_cast<size_t>(dragCardIndex_))
+                SDL_Rect tabBase = getPileBaseRect(layout, core::PileGroup::Tableau, i);
+                const auto &tableau = controller_.getPile(core::PileGroup::Tableau, i);
+                const auto &cards = tableau.getCards();
+
+                for (size_t c = 0; c < cards.size(); ++c)
                 {
-                    continue;
+                    if (isDragging_ && dragGroup_ == core::PileGroup::Tableau &&
+                        dragPileIndex_ == i && c >= static_cast<size_t>(dragCardIndex_))
+                    {
+                        continue;
+                    }
+
+                    int cardY = getCardY(tableau, static_cast<int>(c));
+                    SDL_Rect destRect = {tabBase.x, cardY, layout.cardWidth, layout.cardHeight};
+                    SDL_Rect srcRect = getCardSpriteRect(cards[c]);
+                    SDL_RenderCopy(renderer_, spriteSheet_, &srcRect, &destRect);
                 }
-
-                int cardY = getCardY(tableau, static_cast<int>(c));
-
-                SDL_Rect destRect = {tabX, cardY, RENDER_WIDTH, RENDER_HEIGHT};
-                SDL_Rect srcRect = getCardSpriteRect(cards[c]);
-                SDL_RenderCopy(renderer_, spriteSheet_, &srcRect, &destRect);
             }
         }
 
-        renderHint();
-        renderDraggedCards();
+        renderHint(layout);
+        renderDraggedCards(layout);
 
         // --- HUD: Timer, Score & Moves ---
         if (controller_.isGameWon() && !timerStopped_)
@@ -444,8 +461,9 @@ namespace sdl
 
         if (font_)
         {
-            std::string hudText = "Mode: Draw-" + std::to_string(controller_.getDrawCount()) +
-                                  "    Score: " + std::to_string(controller_.getScore()) +
+            std::string modeLabel = controller_.getModeLabel();
+            std::string hudText = (modeLabel.empty() ? "" : modeLabel + "    ") +
+                                  "Score: " + std::to_string(controller_.getScore()) +
                                   "    Moves: " + std::to_string(controller_.getMoveCount()) +
                                   "    Time: " + timeStr;
 
@@ -475,11 +493,11 @@ namespace sdl
             renderText("YOU WON, MATE!", 512, 340, black);
             renderText("Hit R to reset the Game", 512, 405, black);
 
-            SDL_SetWindowTitle(window_, "YOU WON, MATE! - Hit R to reset the Game");
+            SDL_SetWindowTitle(window_, (controller_.getGameTitle() + " - YOU WON, MATE! - Hit R to reset").c_str());
         }
         else
         {
-            SDL_SetWindowTitle(window_, "Klondike Solitaire");
+            SDL_SetWindowTitle(window_, controller_.getGameTitle().c_str());
         }
 
         // Swap the backbuffer to the front
@@ -523,82 +541,97 @@ namespace sdl
     SDLView::ClickTarget SDLView::getClickTarget(int x, int y) const
     {
         ClickTarget target;
+        const BoardLayout layout = computeLayout();
+
         // Check Stock
-        if (x >= START_X && x <= START_X + RENDER_WIDTH &&
-            y >= START_Y && y <= START_Y + RENDER_HEIGHT)
+        if (layout.stockCol >= 0)
         {
-            target.valid = true;
-            target.group = core::PileGroup::Stock;
-            return target;
-        }
-
-        // Check Waste
-        SDL_Rect wasteRect = getWasteTopCardRect();
-        if (x >= wasteRect.x && x <= wasteRect.x + wasteRect.w &&
-            y >= wasteRect.y && y <= wasteRect.y + wasteRect.h)
-        {
-            target.valid = true;
-            target.group = core::PileGroup::Waste;
-            return target;
-        }
-
-        // Check Foundations
-        for (int i = 0; i < 4; ++i)
-        {
-            int foundX = START_X + (3 + i) * GAP_X;
-            // Add a generous +50 pixel padding to the bottom/sides of the hitbox
-            if (x >= foundX - 10 && x <= foundX + RENDER_WIDTH + 10 &&
-                y >= START_Y - 10 && y <= START_Y + RENDER_HEIGHT + 50)
+            SDL_Rect stockRect = getPileBaseRect(layout, core::PileGroup::Stock, 0);
+            if (x >= stockRect.x && x <= stockRect.x + stockRect.w &&
+                y >= stockRect.y && y <= stockRect.y + stockRect.h)
             {
                 target.valid = true;
-                target.group = core::PileGroup::Foundation;
-                target.pileIndex = i;
+                target.group = core::PileGroup::Stock;
                 return target;
             }
         }
 
-        // Check Tableaus
-        for (int i = 0; i < 7; ++i)
+        // Check Waste
+        if (layout.wasteCol >= 0)
         {
-            int tabX = START_X + i * GAP_X;
-            if (x >= tabX && x <= tabX + RENDER_WIDTH)
+            SDL_Rect wasteRect = getWasteTopCardRect(layout);
+            if (x >= wasteRect.x && x <= wasteRect.x + wasteRect.w &&
+                y >= wasteRect.y && y <= wasteRect.y + wasteRect.h)
             {
-                const auto &tableau = controller_.getPile(core::PileGroup::Tableau, i);
-                int clickedCardIdx = -1;
+                target.valid = true;
+                target.group = core::PileGroup::Waste;
+                return target;
+            }
+        }
 
-                if (!tableau.isEmpty())
-                {
-                    const auto &cards = tableau.getCards();
-                    // Loop backwards (top-most visual card first)
-                    for (int c = static_cast<int>(cards.size()) - 1; c >= 0; --c)
-                    {
-                        int cardY = getCardY(tableau, c);
-                        if (y >= cardY && y <= cardY + RENDER_HEIGHT)
-                        {
-                            clickedCardIdx = c;
-                            break; // Instantly lock in the hit
-                        }
-                    }
-                }
-
-                // UX FIX: If they clicked the column but missed the exact card rects, snap to bottom
-                if (clickedCardIdx == -1 && y >= TABLEAU_Y)
-                {
-                    clickedCardIdx = tableau.isEmpty() ? -1 : static_cast<int>(tableau.getCards().size() - 1);
-                }
-
-                if (clickedCardIdx != -1 || tableau.isEmpty())
+        // Check Foundations
+        if (controller_.hasPileGroup(core::PileGroup::Foundation))
+        {
+            const int foundationCount = controller_.getPileCount(core::PileGroup::Foundation);
+            for (int i = 0; i < foundationCount; ++i)
+            {
+                SDL_Rect foundRect = getPileBaseRect(layout, core::PileGroup::Foundation, i);
+                // Add generous padding to the bottom/sides of the hitbox
+                if (x >= foundRect.x - 10 && x <= foundRect.x + foundRect.w + 10 &&
+                    y >= foundRect.y - 10 && y <= foundRect.y + foundRect.h + 50)
                 {
                     target.valid = true;
-                    target.group = core::PileGroup::Tableau;
+                    target.group = core::PileGroup::Foundation;
                     target.pileIndex = i;
-                    target.cardIndex = clickedCardIdx;
                     return target;
                 }
             }
         }
 
-        return target; // Returns invalid if clicked empty green felt
+        // Check Tableaus
+        if (controller_.hasPileGroup(core::PileGroup::Tableau))
+        {
+            const int tableauCount = controller_.getPileCount(core::PileGroup::Tableau);
+            for (int i = 0; i < tableauCount; ++i)
+            {
+                SDL_Rect tabBase = getPileBaseRect(layout, core::PileGroup::Tableau, i);
+                if (x >= tabBase.x && x <= tabBase.x + tabBase.w)
+                {
+                    const auto &tableau = controller_.getPile(core::PileGroup::Tableau, i);
+                    int clickedCardIdx = -1;
+
+                    if (!tableau.isEmpty())
+                    {
+                        const auto &cards = tableau.getCards();
+                        for (int c = static_cast<int>(cards.size()) - 1; c >= 0; --c)
+                        {
+                            int cardY = getCardY(tableau, c);
+                            if (y >= cardY && y <= cardY + layout.cardHeight)
+                            {
+                                clickedCardIdx = c;
+                                break;
+                            }
+                        }
+                    }
+
+                    if (clickedCardIdx == -1 && y >= TABLEAU_Y)
+                    {
+                        clickedCardIdx = tableau.isEmpty() ? -1 : static_cast<int>(tableau.getCards().size() - 1);
+                    }
+
+                    if (clickedCardIdx != -1 || tableau.isEmpty())
+                    {
+                        target.valid = true;
+                        target.group = core::PileGroup::Tableau;
+                        target.pileIndex = i;
+                        target.cardIndex = clickedCardIdx;
+                        return target;
+                    }
+                }
+            }
+        }
+
+        return target;
     }
 
     void SDLView::clearDrag()
@@ -652,19 +685,22 @@ namespace sdl
             return;
 
         // Double-Click: Auto-move top card to any valid Foundation
-        if (clicks == 2 && (target.group == core::PileGroup::Waste || target.group == core::PileGroup::Tableau))
+        if (clicks == 2 &&
+            controller_.hasPileGroup(core::PileGroup::Foundation) &&
+            (target.group == core::PileGroup::Waste || target.group == core::PileGroup::Tableau))
         {
             bool isTopCard = (target.group == core::PileGroup::Waste) ||
                              (target.cardIndex == static_cast<int>(targetPile.getCards().size()) - 1);
 
             if (isTopCard)
             {
-                for (int f = 0; f < 4; ++f)
+                const int foundationCount = controller_.getPileCount(core::PileGroup::Foundation);
+                for (int f = 0; f < foundationCount; ++f)
                 {
                     core::GameMove autoMove(target.group, target.pileIndex, core::PileGroup::Foundation, f, 1);
                     if (controller_.attemptMove(autoMove))
                     {
-                        return; // Move succeeded; skip starting a drag
+                        return;
                     }
                 }
             }
@@ -679,24 +715,14 @@ namespace sdl
         mouseY_ = y;
 
         // Calculate grab offset so the card stays pinned where the cursor clicked it
-        int cardBaseX = START_X;
-        int cardBaseY = START_Y;
-
-        if (dragGroup_ == core::PileGroup::Tableau)
-        {
-            cardBaseX = START_X + dragPileIndex_ * GAP_X;
-            cardBaseY = getCardY(targetPile, dragCardIndex_);
-        }
-        else if (dragGroup_ == core::PileGroup::Waste)
-        {
-            SDL_Rect wasteRect = getWasteTopCardRect();
-            cardBaseX = wasteRect.x;
-            cardBaseY = wasteRect.y;
-        }
-        else if (dragGroup_ == core::PileGroup::Foundation)
-        {
-            cardBaseX = START_X + (3 + dragPileIndex_) * GAP_X;
-        }
+        const BoardLayout layout = computeLayout();
+        SDL_Rect baseRect = (dragGroup_ == core::PileGroup::Waste)
+                                ? getWasteTopCardRect(layout)
+                                : getPileBaseRect(layout, dragGroup_, dragPileIndex_);
+        int cardBaseX = baseRect.x;
+        int cardBaseY = (dragGroup_ == core::PileGroup::Tableau)
+                            ? getCardY(targetPile, dragCardIndex_)
+                            : baseRect.y;
 
         dragOffsetX_ = x - cardBaseX;
         dragOffsetY_ = y - cardBaseY;
@@ -727,7 +753,7 @@ namespace sdl
         clearDrag();
     }
 
-    void SDLView::renderDraggedCards()
+    void SDLView::renderDraggedCards(const BoardLayout &layout)
     {
         if (!isDragging_)
             return;
@@ -750,7 +776,7 @@ namespace sdl
 
         for (size_t c = static_cast<size_t>(startIndex); c < cards.size(); c++)
         {
-            SDL_Rect destRect = {drawX, drawY, RENDER_WIDTH, RENDER_HEIGHT};
+            SDL_Rect destRect = {drawX, drawY, layout.cardWidth, layout.cardHeight};
             SDL_Rect srcRect = getCardSpriteRect(cards[c]);
             SDL_RenderCopy(renderer_, spriteSheet_, &srcRect, &destRect);
 
@@ -788,16 +814,98 @@ namespace sdl
         return y;
     }
 
-    SDL_Rect SDLView::getWasteTopCardRect() const
+    SDLView::BoardLayout SDLView::computeLayout() const
     {
-        const auto &waste = controller_.getPile(core::PileGroup::Waste, 0);
-        size_t count = waste.getCards().size();
-        int visibleCount = (controller_.getDrawCount() == 3)
-                               ? static_cast<int>(std::min<size_t>(count, 3))
-                               : (count > 0 ? 1 : 0);
+        const bool hasStock = controller_.hasPileGroup(core::PileGroup::Stock) &&
+                              controller_.getPileCount(core::PileGroup::Stock) > 0;
+        const bool hasWaste = controller_.hasPileGroup(core::PileGroup::Waste) &&
+                              controller_.getPileCount(core::PileGroup::Waste) > 0;
+        const int foundationCount = controller_.hasPileGroup(core::PileGroup::Foundation)
+                                        ? controller_.getPileCount(core::PileGroup::Foundation)
+                                        : 0;
+        const int tableauCount = controller_.hasPileGroup(core::PileGroup::Tableau)
+                                     ? controller_.getPileCount(core::PileGroup::Tableau)
+                                     : 0;
 
-        int topOffset = (visibleCount > 0) ? (visibleCount - 1) * WASTE_FAN_OFFSET : 0;
-        return {START_X + GAP_X + topOffset, START_Y, RENDER_WIDTH, RENDER_HEIGHT};
+        const int topLeftCount = (hasStock ? 1 : 0) + (hasWaste ? 1 : 0);
+        const int cols = std::max({1, tableauCount, topLeftCount + foundationCount});
+
+        const int availableWidth = LOGICAL_WIDTH - 2 * MARGIN_X;
+        int cardW = MAX_CARD_WIDTH;
+        int spacing = 0;
+
+        if (cols > 1)
+        {
+            const int neededAtMaxWidth = cols * MAX_CARD_WIDTH + (cols - 1) * MIN_COL_SPACING;
+            if (neededAtMaxWidth <= availableWidth)
+            {
+                const int extra = availableWidth - cols * MAX_CARD_WIDTH;
+                spacing = std::min(MAX_COL_SPACING, extra / (cols - 1));
+            }
+            else
+            {
+                cardW = std::max(1, (availableWidth - (cols - 1) * MIN_COL_SPACING) / cols);
+                spacing = MIN_COL_SPACING;
+            }
+        }
+
+        const int gapX = cardW + spacing;
+        const int totalWidth = (cols - 1) * gapX + cardW;
+        const int startX = (LOGICAL_WIDTH - totalWidth) / 2;
+
+        BoardLayout layout;
+        layout.columns = cols;
+        layout.startX = startX;
+        layout.gapX = gapX;
+        layout.cardWidth = cardW;
+        layout.cardHeight = cardW; // Preserve 1:1 sprite aspect ratio
+        layout.wasteFanOffset = std::max(1, (cardW * BASE_WASTE_FAN_OFFSET) / MAX_CARD_WIDTH);
+        layout.stockCol = hasStock ? 0 : -1;
+        layout.wasteCol = hasWaste ? (hasStock ? 1 : 0) : -1;
+        layout.foundationStartCol = std::max(topLeftCount, cols - foundationCount);
+        return layout;
+    }
+
+    SDL_Rect SDLView::getPileBaseRect(const BoardLayout &layout, core::PileGroup group, int index) const
+    {
+        switch (group)
+        {
+        case core::PileGroup::Stock:
+            if (layout.stockCol < 0)
+                return {0, 0, 0, 0};
+            return {layout.startX + layout.stockCol * layout.gapX, START_Y, layout.cardWidth, layout.cardHeight};
+
+        case core::PileGroup::Waste:
+            if (layout.wasteCol < 0)
+                return {0, 0, 0, 0};
+            return {layout.startX + layout.wasteCol * layout.gapX, START_Y, layout.cardWidth, layout.cardHeight};
+
+        case core::PileGroup::Foundation:
+            return {layout.startX + (layout.foundationStartCol + index) * layout.gapX, START_Y, layout.cardWidth, layout.cardHeight};
+
+        case core::PileGroup::Tableau:
+            return {layout.startX + index * layout.gapX, TABLEAU_Y, layout.cardWidth, layout.cardHeight};
+
+        default:
+            return {0, 0, 0, 0};
+        }
+    }
+
+    SDL_Rect SDLView::getWasteTopCardRect(const BoardLayout &layout) const
+    {
+        if (layout.wasteCol < 0)
+            return {0, 0, 0, 0};
+
+        SDL_Rect base = getPileBaseRect(layout, core::PileGroup::Waste, 0);
+        const auto &waste = controller_.getPile(core::PileGroup::Waste, 0);
+        const size_t count = waste.getCards().size();
+        const int visibleCount = (controller_.getDrawCount() == 3)
+                                     ? static_cast<int>(std::min<size_t>(count, 3))
+                                     : (count > 0 ? 1 : 0);
+
+        const int topOffset = (visibleCount > 0) ? (visibleCount - 1) * layout.wasteFanOffset : 0;
+        base.x += topOffset;
+        return base;
     }
 
     void SDLView::drawThickRect(const SDL_Rect &rect, SDL_Color color, int thickness)
@@ -810,7 +918,7 @@ namespace sdl
         }
     }
 
-    void SDLView::renderHint()
+    void SDLView::renderHint(const BoardLayout &layout)
     {
         if (!activeHint_.has_value())
             return;
@@ -828,34 +936,29 @@ namespace sdl
         // Helper lambda to compute the highlight rect for a pile
         auto getRect = [&](core::PileGroup group, int index, int cardCount, bool isSource) -> SDL_Rect
         {
-            if (group == core::PileGroup::Stock)
-                return {START_X, START_Y, RENDER_WIDTH, RENDER_HEIGHT};
+            if (group == core::PileGroup::Stock || group == core::PileGroup::Foundation)
+                return getPileBaseRect(layout, group, index);
 
             if (group == core::PileGroup::Waste)
-                return getWasteTopCardRect();
-
-            if (group == core::PileGroup::Foundation)
-                return {START_X + (3 + index) * GAP_X, START_Y, RENDER_WIDTH, RENDER_HEIGHT};
+                return getWasteTopCardRect(layout);
 
             // Tableau
+            SDL_Rect tabBase = getPileBaseRect(layout, core::PileGroup::Tableau, index);
             const auto &tab = controller_.getPile(core::PileGroup::Tableau, index);
-            int tabX = START_X + index * GAP_X;
             if (tab.isEmpty())
-                return {tabX, TABLEAU_Y, RENDER_WIDTH, RENDER_HEIGHT};
+                return tabBase;
 
             int total = static_cast<int>(tab.getCards().size());
             if (isSource)
             {
                 int startIdx = std::max(0, total - cardCount);
                 int topY = getCardY(tab, startIdx);
-                int bottomY = getCardY(tab, total - 1) + RENDER_HEIGHT;
-                return {tabX, topY, RENDER_WIDTH, bottomY - topY};
+                int bottomY = getCardY(tab, total - 1) + layout.cardHeight;
+                return {tabBase.x, topY, layout.cardWidth, bottomY - topY};
             }
-            else
-            {
-                int topY = getCardY(tab, total - 1);
-                return {tabX, topY, RENDER_WIDTH, RENDER_HEIGHT};
-            }
+
+            int topY = getCardY(tab, total - 1);
+            return {tabBase.x, topY, layout.cardWidth, layout.cardHeight};
         };
 
         SDL_Rect srcRect = getRect(hint.sourceGroup, hint.sourceIndex, hint.cardCount, true);

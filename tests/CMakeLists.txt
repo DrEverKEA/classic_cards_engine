@@ -18,6 +18,7 @@ add_executable(engine_tests
 	test_board.cpp
 	test_rules.cpp
 	test_controller.cpp
+	test_history_stack.cpp
 )
 
 # Tell the test executable where to find the header files

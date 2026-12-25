@@ -10,6 +10,7 @@
 
 #include "core/Pile.h"
 #include <optional>
+#include <string>
 
 namespace core
 {
@@ -83,6 +84,9 @@ namespace core
         virtual int getMoveCount() const { return 0; }                           // Retrieves the total number of valid moves made in the current game.
         virtual int getDrawCount() const { return 1; }                           // Retrieves the active stock draw count (defaults to Draw-1).
         virtual std::optional<GameMove> getHint() const { return std::nullopt; } // Computes the highest-priority legal move, if one exists.
+        virtual std::string getGameTitle() const { return "Classic Cards"; }     // Display title used by the View (e.g., OS window title).
+        virtual bool supportsDrawMode() const { return false; }                  // True if the game supports toggling stock draw counts (e.g., Draw-1 / Draw-3).
+        virtual std::string getModeLabel() const { return ""; }                  // Optional HUD mode prefix (empty string omits the prefix).
 
 #ifndef NDEBUG
         // --------------------------------------------------------------------

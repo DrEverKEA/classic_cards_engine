@@ -8,9 +8,10 @@
 
 #pragma once
 
-#include <vector>                         // for vector
 #include "../../core/IGameController.h"   // for IGameController
 #include "games/klondike/KlondikeBoard.h" // for KlondikeBoard
+#include "core/HistoryStack.h"
+#include <string>
 
 namespace core
 {
@@ -52,6 +53,9 @@ namespace core
         int getMoveCount() const override { return moveCount_; }        // Retrieves the total number of valid moves made in the current game.
         int getDrawCount() const override { return drawCount_; }        // Retrieves the active stock draw count (defaults to Draw-1).
         std::optional<GameMove> getHint() const override;               // Computes the highest-priority legal move for the current board.
+        std::string getGameTitle() const override { return "Klondike Solitaire"; }
+        bool supportsDrawMode() const override { return true; }
+        std::string getModeLabel() const override { return "Mode: Draw-" + std::to_string(drawCount_); }
 
         // --------------------------------------------------------------------
         // State Injection & Debug Utilities
@@ -75,9 +79,8 @@ namespace core
         KlondikeBoard board_;
         int score_ = 0;
         int moveCount_ = 0;
-        std::vector<GameState> history_;
-        std::vector<GameState> redoStack_;
-        int drawCount_ = 1; // 1 for Draw-1, 3 for Draw-3
+        HistoryStack<GameState> history_; // Manages atomic undo/redo snapshots and timeline branching
+        int drawCount_ = 1;               // 1 for Draw-1, 3 for Draw-3
     };
 
 } // namespace core
