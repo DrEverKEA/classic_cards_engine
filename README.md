@@ -52,7 +52,8 @@ ctest --output-on-failure
 
 After a successful build, run the executable from inside your build directory:
 
-./klondike_cli
+./classic_cards_cli
+./classic_cards_sdl
 
 
 ### Game Commands
@@ -76,7 +77,7 @@ The CLI accepts text commands to move cards around the board. Enter a command an
 ### Architecture Highlights
 
 * **Memory Safety:** Completely avoids raw pointers (`new`/`delete`) and manual memory management by leveraging RAII and standard C++ containers (`std::vector`, `std::array`).
-* **MVC Pattern:** The `KlondikeController` acts as a strict facade, keeping the `ConsoleView` completely ignorant of the underlying game mechanics (`KlondikeRules`, `Deck`, `Pile`).
+* **MVC Pattern:** The `KlondikeController` acts as a strict facade, keeping the views (`CLIView`, `SDLView`) completely ignorant of the underlying game mechanics (`KlondikeRules`, `Deck`, `Pile`).
 * **Strict Header Management:** Integrated Include-What-You-Use (IWYU) directly into the CMake build pipeline to guarantee optimal dependency resolution and fast compilation times.
 
 ### Changelog

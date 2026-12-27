@@ -55,42 +55,52 @@ else()
 endif()
 
 # ------------------------------------------------------------------------------
-# 3. GUI Executable (SDL2)
+# 3. CLI Executable (Headless / Terminal View - No SDL2 Dependency)
 # ------------------------------------------------------------------------------
-# Find SDL2, SDL2_image (for loading PNGs), and SDL2_ttf
+add_executable(classic_cards_cli
+	src/views/cli/main.cpp
+	src/views/cli/CLIView.cpp
+)
+target_link_libraries(classic_cards_cli PRIVATE klondike_game)
+target_include_directories(classic_cards_cli PRIVATE src)
+
+if(MSVC)
+	target_compile_options(classic_cards_cli PRIVATE /W4 /WX /utf-8)
+else()
+	target_compile_options(classic_cards_cli PRIVATE -Wall -Wextra -Wpedantic -Werror)
+endif()
+
+# ------------------------------------------------------------------------------
+# 4. GUI Executable (SDL2 View)
+# ------------------------------------------------------------------------------
 find_package(SDL2 REQUIRED)
 find_package(SDL2_image REQUIRED)
 find_package(SDL2_ttf REQUIRED)
 
-# Create the GUI executable
-add_executable(klondike_sdl src/gui_sdl/main.cpp src/gui_sdl/SDLView.cpp)
-
-# Link the existing engine (klondike_game) alongside the SDL2 libraries
-target_link_libraries(klondike_sdl
+add_executable(classic_cards_sdl
+	src/views/sdl/main.cpp
+	src/views/sdl/SDLView.cpp
+)
+target_link_libraries(classic_cards_sdl
 	PRIVATE
 		klondike_game
 		SDL2::SDL2
 		SDL2_image::SDL2_image
 		SDL2_ttf::SDL2_ttf
 )
-# Target-based linking handles SDL includes automatically, so only need to include src/
-target_include_directories(klondike_sdl PRIVATE src)
+target_include_directories(classic_cards_sdl PRIVATE src)
+target_compile_definitions(classic_cards_sdl PRIVATE SDL_MAIN_HANDLED)
 
-# Prevent SDL2 from hijacking main() on Windows/MSVC
-target_compile_definitions(klondike_sdl PRIVATE SDL_MAIN_HANDLED)
-
-add_custom_command(
-	TARGET klondike_sdl
-	POST_BUILD
-	COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/assets
-		$<TARGET_FILE_DIR:klondike_sdl>/assets
+add_custom_command(TARGET classic_cards_sdl POST_BUILD
+	COMMAND ${CMAKE_COMMAND} -E copy_directory
+		${CMAKE_SOURCE_DIR}/assets
+		$<TARGET_FILE_DIR:classic_cards_sdl>/assets
 )
 
-# Enforce strict code quality standards across GCC/Clang (Ubuntu/macOS) and MSVC (Windows)
 if(MSVC)
-	target_compile_options(klondike_sdl PRIVATE /W4 /WX /utf-8)
+	target_compile_options(classic_cards_sdl PRIVATE /W4 /WX /utf-8)
 else()
-	target_compile_options(klondike_sdl PRIVATE -Wall -Wextra -Wpedantic -Werror)
+	target_compile_options(classic_cards_sdl PRIVATE -Wall -Wextra -Wpedantic -Werror)
 endif()
 
 # Enable CTest and include the tests directory
