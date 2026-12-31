@@ -38,6 +38,7 @@ namespace cli
         void renderBoard() const;
         std::string formatCard(const core::Card &card) const;
         void printMenu() const;
+        void printCompactMenu() const;
         void runAutoComplete();
         void showHint() const;
 

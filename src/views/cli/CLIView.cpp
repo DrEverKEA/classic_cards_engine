@@ -232,6 +232,40 @@ namespace cli
                   << "  q  ---------------- Quit\n";
     }
 
+    void CLIView::printCompactMenu() const
+    {
+        const bool hasStock = controller_.hasPileGroup(core::PileGroup::Stock);
+        const bool hasWaste = controller_.hasPileGroup(core::PileGroup::Waste);
+        const bool hasFoundation = controller_.hasPileGroup(core::PileGroup::Foundation);
+        const bool hasTableau = controller_.hasPileGroup(core::PileGroup::Tableau);
+
+        std::cout << "Moves:   ";
+        bool first = true;
+        auto appendMove = [&](const char *label)
+        {
+            if (!first)
+                std::cout << " | ";
+            std::cout << label;
+            first = false;
+        };
+
+        if (hasStock)
+            appendMove("d");
+        if (hasWaste && (hasTableau || hasFoundation))
+            appendMove("w t/f");
+        if (hasTableau)
+            appendMove(hasFoundation ? "t t/f" : "t t");
+        if (hasFoundation && hasTableau)
+            appendMove("f t");
+
+        std::cout << "\nActions: [h]int [u]ndo [y]redo";
+        if (controller_.supportsDrawMode())
+            std::cout << " [m]ode";
+        if (controller_.canAutoComplete())
+            std::cout << " [a]uto";
+        std::cout << " [r]eset [?]help [q]uit\n";
+    }
+
     void CLIView::showHint() const
     {
         const std::optional<core::GameMove> hint = controller_.getHint();
@@ -259,9 +293,12 @@ namespace cli
                   << std::flush;
         while (controller_.canAutoComplete() && controller_.autoCompleteStep())
         {
-            renderBoard();
-            std::cout << std::flush;
-            std::this_thread::sleep_for(std::chrono::milliseconds(120));
+            if (!controller_.isGameWon())
+            {
+                renderBoard();
+                std::cout << std::flush;
+                std::this_thread::sleep_for(std::chrono::milliseconds(120));
+            }
         }
     }
 
@@ -382,10 +419,18 @@ namespace cli
                 autoCompleteDeclined_ = true;
             }
 
-            printMenu();
+            printCompactMenu();
             std::cout << "\n> ";
             if (!std::getline(std::cin, command))
                 break;
+
+            while (command == "?" || command == "help")
+            {
+                printMenu();
+                std::cout << "\n> ";
+                if (!std::getline(std::cin, command))
+                    return;
+            }
 
             if (command == "q" || command == "quit")
             {
