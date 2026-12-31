@@ -1,18 +1,44 @@
 /**
  * @file CLIView.cpp
- * @brief Implementation of the text-based CLI for Klondike Solitaire.
+ * @brief Implementation of the text-based CLI View for card games conforming to IGameController.
  *
  * @copyright Copyright (c) 2026. All rights reserved.
  *            This project is released under the MIT License.
  */
 
 #include "CLIView.h"
-#include <iostream>               // for basic_ostream, operator<<, basic_ist...
-#include <sstream>                // for basic_stringstream
+#include <algorithm>              // for min
+#include <chrono>                 // for milliseconds
+#include <cstddef>                // for size_t
+#include <iostream>               // for cout, cin, flush
+#include <optional>               // for optional
+#include <sstream>                // for stringstream
+#include <string>                 // for string, getline, to_string
+#include <thread>                 // for sleep_for
 #include <vector>                 // for vector
 #include "core/Card.h"            // for Card, Rank, Suit
 #include "core/IGameController.h" // for IGameController, PileGroup, GameMove
 #include "core/Pile.h"            // for Pile
+
+namespace
+{
+    std::string formatPileRef(core::PileGroup group, int index)
+    {
+        switch (group)
+        {
+        case core::PileGroup::Stock:
+            return "Stock";
+        case core::PileGroup::Waste:
+            return "Waste";
+        case core::PileGroup::Foundation:
+            return "F" + std::to_string(index);
+        case core::PileGroup::Tableau:
+            return "T" + std::to_string(index);
+        default:
+            return "Pile(" + std::to_string(index) + ")";
+        }
+    }
+} // anonymous namespace
 
 namespace cli
 {
@@ -71,124 +97,241 @@ namespace cli
 
     void CLIView::renderBoard() const
     {
-        std::cout << "\n========================================\n";
+        std::cout << "\n==================================================\n";
+        std::cout << " " << controller_.getGameTitle();
 
-        // Draw Stock and Waste (Index 0 because there is only one of each)
-        const core::Pile &stock = controller_.getPile(core::PileGroup::Stock, 0);
-        std::cout << "Stock: " << (stock.isEmpty() ? "[   ]" : "[XXX]")
-                  << " (" << stock.size() << ")   ";
-
-        const core::Pile &waste = controller_.getPile(core::PileGroup::Waste, 0);
-        std::cout << "Waste: ";
-        if (waste.isEmpty())
+        const std::string modeLabel = controller_.getModeLabel();
+        if (!modeLabel.empty())
         {
-            std::cout << "[   ]";
+            std::cout << "  |  " << modeLabel;
         }
-        else
-        {
-            std::cout << formatCard(waste.getTopCard());
-        }
-        std::cout << "\n\n";
 
-        // Draw Foundations
-        std::cout << "Foundations:\n";
-        int foundationCount = controller_.getPileCount(core::PileGroup::Foundation);
-        for (int i = 0; i < foundationCount; ++i)
-        {
-            const core::Pile &foundation = controller_.getPile(core::PileGroup::Foundation, i);
-            std::cout << "F" << i << ": ";
-            if (foundation.isEmpty())
-                std::cout << "[   ]";
-            else
-                std::cout << formatCard(foundation.getTopCard());
-            std::cout << "  ";
-        }
-        std::cout << "\n\n";
+        std::cout << "\n Score: " << controller_.getScore()
+                  << "  |  Moves: " << controller_.getMoveCount() << "\n";
+        std::cout << "--------------------------------------------------\n";
 
-        // Draw Tableaus (Horizontal layout for CLI simplicity)
-        std::cout << "Tableaus:\n";
-        int tableauCount = controller_.getPileCount(core::PileGroup::Tableau);
-        for (int i = 0; i < tableauCount; ++i)
+        // --- Stock & Waste (only if present in active game) ---
+        const bool hasStock = controller_.hasPileGroup(core::PileGroup::Stock) &&
+                              controller_.getPileCount(core::PileGroup::Stock) > 0;
+        const bool hasWaste = controller_.hasPileGroup(core::PileGroup::Waste) &&
+                              controller_.getPileCount(core::PileGroup::Waste) > 0;
+
+        if (hasStock || hasWaste)
         {
-            const core::Pile &tableau = controller_.getPile(core::PileGroup::Tableau, i);
-            std::cout << "T" << i << ": ";
-            if (tableau.isEmpty())
+            if (hasStock)
             {
-                std::cout << "[   ]";
+                const core::Pile &stock = controller_.getPile(core::PileGroup::Stock, 0);
+                std::cout << "Stock: " << (stock.isEmpty() ? "[   ]" : "[XXX]")
+                          << " (" << stock.size() << ")   ";
             }
-            else
+
+            if (hasWaste)
             {
-                // Read-only copy of the cards to print them in order
-                auto cards = tableau.getCards();
-                for (const auto &card : cards)
+                const core::Pile &waste = controller_.getPile(core::PileGroup::Waste, 0);
+                const auto &wasteCards = waste.getCards();
+                std::cout << "Waste: ";
+                if (wasteCards.empty())
                 {
-                    std::cout << formatCard(card) << " ";
+                    std::cout << "[   ]";
+                }
+                else
+                {
+                    const std::size_t maxVisible = (controller_.getDrawCount() == 3) ? 3u : 1u;
+                    const std::size_t visibleCount = std::min(wasteCards.size(), maxVisible);
+                    const std::size_t startIdx = wasteCards.size() - visibleCount;
+
+                    for (std::size_t i = 0; i < visibleCount; ++i)
+                    {
+                        std::cout << formatCard(wasteCards[startIdx + i]);
+                        if (i + 1 < visibleCount)
+                            std::cout << " ";
+                    }
+                    if (visibleCount > 1)
+                        std::cout << " <- top";
                 }
             }
-            std::cout << "\n";
+            std::cout << "\n\n";
         }
-        std::cout << "========================================\n";
+
+        // --- Foundations ---
+        if (controller_.hasPileGroup(core::PileGroup::Foundation))
+        {
+            std::cout << "Foundations:\n";
+            const int foundationCount = controller_.getPileCount(core::PileGroup::Foundation);
+            for (int i = 0; i < foundationCount; ++i)
+            {
+                const core::Pile &foundation = controller_.getPile(core::PileGroup::Foundation, i);
+                std::cout << "F" << i << ": ";
+                if (foundation.isEmpty())
+                    std::cout << "[   ]";
+                else
+                    std::cout << formatCard(foundation.getTopCard());
+                std::cout << "  ";
+            }
+            std::cout << "\n\n";
+        }
+
+        // --- Tableaus ---
+        if (controller_.hasPileGroup(core::PileGroup::Tableau))
+        {
+            std::cout << "Tableaus:\n";
+            const int tableauCount = controller_.getPileCount(core::PileGroup::Tableau);
+            for (int i = 0; i < tableauCount; ++i)
+            {
+                const core::Pile &tableau = controller_.getPile(core::PileGroup::Tableau, i);
+                std::cout << "T" << i << ": ";
+                if (tableau.isEmpty())
+                {
+                    std::cout << "[   ]";
+                }
+                else
+                {
+                    const auto &cards = tableau.getCards();
+                    for (const auto &card : cards)
+                    {
+                        std::cout << formatCard(card) << " ";
+                    }
+                }
+                std::cout << "\n";
+            }
+        }
+        std::cout << "==================================================\n";
     }
 
     void CLIView::printMenu() const
     {
-        std::cout << "Commands:\n"
-                  << "  d  --------------- Draw from Stock to Waste\n"
-                  << "  w t <T>  --------- Move Waste to Tableau (e.g., w t 0)\n"
-                  << "  w f <F>  --------- Move Waste to Foundation (e.g, w f 0)\n"
-                  << "  t f <T> <F>  ----- Move Tableau to Foundation (e.g., t f 0 1)\n"
-                  << "  t t <S> <D> <N>  - Move <N> cards from Tableau <S> to <D> (e.g., t t 0 1 3)\n"
-                  << "  r  --------------- Restart with a new game\n"
-                  << "  u  --------------- Undo last move in the game\n"
-                  << "  q  --------------- Quit\n";
+        const bool hasStock = controller_.hasPileGroup(core::PileGroup::Stock);
+        const bool hasWaste = controller_.hasPileGroup(core::PileGroup::Waste);
+        const bool hasFoundation = controller_.hasPileGroup(core::PileGroup::Foundation);
+        const bool hasTableau = controller_.hasPileGroup(core::PileGroup::Tableau);
+
+        std::cout << "Commands:\n";
+        if (hasStock)
+            std::cout << "  d  ---------------- Draw from Stock to Waste\n";
+        if (hasWaste && hasTableau)
+            std::cout << "  w t <T>  ---------- Move Waste to Tableau (e.g., w t 0)\n";
+        if (hasWaste && hasFoundation)
+            std::cout << "  w f <F>  ---------- Move Waste to Foundation (e.g., w f 0)\n";
+        if (hasTableau && hasFoundation)
+            std::cout << "  t f <T> <F>  ------ Move Tableau to Foundation (e.g., t f 0 1)\n";
+        if (hasTableau)
+            std::cout << "  t t <S> <D> [N]  -- Move [N] cards (default 1) Tableau <S> -> <D>\n";
+        if (hasFoundation && hasTableau)
+            std::cout << "  f t <F> <T>  ------ Move Foundation to Tableau (e.g., f t 0 2)\n";
+
+        std::cout << "  h  ---------------- Show a hint\n"
+                  << "  u / z  ------------ Undo last move\n"
+                  << "  y  ---------------- Redo last undone move\n";
+
+        if (controller_.supportsDrawMode())
+            std::cout << "  m  ---------------- Toggle Draw-1 / Draw-3 mode (resets game)\n";
+        if (controller_.canAutoComplete())
+            std::cout << "  a  ---------------- Run Auto-Complete\n";
+
+        std::cout << "  r  ---------------- Restart with a new game\n"
+                  << "  q  ---------------- Quit\n";
+    }
+
+    void CLIView::showHint() const
+    {
+        const std::optional<core::GameMove> hint = controller_.getHint();
+        if (!hint.has_value())
+        {
+            std::cout << "\033[33mHint: No valid moves available.\033[0m\n";
+            return;
+        }
+
+        if (hint->sourceGroup == core::PileGroup::Stock)
+        {
+            std::cout << "\033[33mHint: Draw from Stock (command: d)\033[0m\n";
+            return;
+        }
+
+        std::cout << "\033[33mHint: Move " << hint->cardCount << " card"
+                  << (hint->cardCount == 1 ? "" : "s") << " from "
+                  << formatPileRef(hint->sourceGroup, hint->sourceIndex) << " -> "
+                  << formatPileRef(hint->destGroup, hint->destIndex) << "\033[0m\n";
+    }
+
+    void CLIView::runAutoComplete()
+    {
+        std::cout << "\033[36mAuto-completing...\033[0m\n"
+                  << std::flush;
+        while (controller_.canAutoComplete() && controller_.autoCompleteStep())
+        {
+            renderBoard();
+            std::cout << std::flush;
+            std::this_thread::sleep_for(std::chrono::milliseconds(120));
+        }
     }
 
     void CLIView::processCommand(const std::string &command)
     {
         std::stringstream ss(command);
         std::string action;
-
         ss >> action;
+
+        if (action.empty())
+            return;
 
         bool success = false;
 
-        if (action == "d")
+        if (action == "d" && controller_.hasPileGroup(core::PileGroup::Stock))
         {
             success = controller_.draw();
         }
-        else if (action == "w")
+        else if (action == "w" && controller_.hasPileGroup(core::PileGroup::Waste))
         {
             std::string destType;
-            int dest;
+            int dest = -1;
             if (ss >> destType >> dest)
             {
-                if (destType == "t")
+                if (destType == "t" && controller_.hasPileGroup(core::PileGroup::Tableau))
                     success = controller_.attemptMove(core::GameMove(core::PileGroup::Waste, 0, core::PileGroup::Tableau, dest));
-                else if (destType == "f")
+                else if (destType == "f" && controller_.hasPileGroup(core::PileGroup::Foundation))
                     success = controller_.attemptMove(core::GameMove(core::PileGroup::Waste, 0, core::PileGroup::Foundation, dest));
             }
         }
-        else if (action == "t")
+        else if (action == "t" && controller_.hasPileGroup(core::PileGroup::Tableau))
         {
             std::string destType;
             if (ss >> destType)
             {
-                if (destType == "f")
+                if (destType == "f" && controller_.hasPileGroup(core::PileGroup::Foundation))
                 {
-                    int src, dest;
+                    int src = -1;
+                    int dest = -1;
                     if (ss >> src >> dest)
                         success = controller_.attemptMove(core::GameMove(core::PileGroup::Tableau, src, core::PileGroup::Foundation, dest));
                 }
                 else if (destType == "t")
                 {
-                    int src, dest, count;
-                    if (ss >> src >> dest >> count)
+                    int src = -1;
+                    int dest = -1;
+                    if (ss >> src >> dest)
+                    {
+                        int count = 1;
+                        if (!(ss >> count))
+                            count = 1;
                         success = controller_.attemptMove(core::GameMove(core::PileGroup::Tableau, src, core::PileGroup::Tableau, dest, count));
+                    }
                 }
             }
         }
+        else if (action == "f" &&
+                 controller_.hasPileGroup(core::PileGroup::Foundation) &&
+                 controller_.hasPileGroup(core::PileGroup::Tableau))
+        {
+            std::string destType;
+            int src = -1;
+            int dest = -1;
+            if (ss >> destType >> src >> dest && destType == "t")
+            {
+                success = controller_.attemptMove(core::GameMove(core::PileGroup::Foundation, src, core::PileGroup::Tableau, dest));
+            }
+        }
 
-        if (!success && !action.empty())
+        if (!success)
         {
             std::cout << "\033[31mInvalid move or command.\033[0m\n";
         }
@@ -205,27 +348,44 @@ namespace cli
             // Check for win immediately after rendering the board
             if (controller_.isGameWon())
             {
-                std::cout << "\n\033[32mCongratulations mate! You finished the game!\033[0m\n";
+                std::cout << "\n\033[32mCongratulations mate! You finished " << controller_.getGameTitle()
+                          << " in " << controller_.getMoveCount() << " moves (Score: "
+                          << controller_.getScore() << ")!\033[0m\n";
                 std::cout << "Wanna play another one? (y/n): ";
 
                 std::string choice;
-                std::getline(std::cin, choice);
+                if (!std::getline(std::cin, choice))
+                    break;
 
                 if (choice == "y" || choice == "Y")
                 {
-                    controller_.startGame(); // Resets the deck, shuffles, and redeals
-                    continue;                // Skips the rest of the loop and starts fresh
+                    controller_.resetGame();
+                    autoCompleteDeclined_ = false;
+                    continue;
                 }
-                else
-                {
-                    break; // Exits the game loop
-                }
+                break;
             }
 
-            // Only print the menu and ask for a command if the game is NOT won
+            // Offer Auto-Complete once when all cards are uncovered
+            if (controller_.canAutoComplete() && !autoCompleteDeclined_)
+            {
+                std::cout << "\033[36mAll cards revealed! Run Auto-Complete? (y/n): \033[0m";
+                std::string choice;
+                if (!std::getline(std::cin, choice))
+                    break;
+
+                if (choice == "y" || choice == "Y")
+                {
+                    runAutoComplete();
+                    continue;
+                }
+                autoCompleteDeclined_ = true;
+            }
+
             printMenu();
             std::cout << "\n> ";
-            std::getline(std::cin, command);
+            if (!std::getline(std::cin, command))
+                break;
 
             if (command == "q" || command == "quit")
             {
@@ -235,17 +395,59 @@ namespace cli
 
             if (command == "r" || command == "restart")
             {
-                controller_.startGame();
-                continue; // Instantly loops back to the top to render the new board
+                controller_.resetGame();
+                autoCompleteDeclined_ = false;
+                continue;
             }
 
-            if (command == "u" || command == "undo")
+            if (command == "u" || command == "z" || command == "undo")
             {
                 if (!controller_.undo())
                 {
-                    std::cout << "Nothing to undo.\n";
+                    std::cout << "\033[33mNothing to undo.\033[0m\n";
                 }
+                continue;
             }
+
+            if (command == "y" || command == "redo")
+            {
+                if (!controller_.redo())
+                {
+                    std::cout << "\033[33mNothing to redo.\033[0m\n";
+                }
+                continue;
+            }
+
+            if (command == "h" || command == "hint")
+            {
+                showHint();
+                continue;
+            }
+
+            if ((command == "m" || command == "mode") && controller_.supportsDrawMode())
+            {
+                const int nextMode = (controller_.getDrawCount() == 1) ? 3 : 1;
+                controller_.setDrawCount(nextMode);
+                autoCompleteDeclined_ = false;
+                std::cout << "\033[36mSwitched to Draw-" << nextMode << " mode.\033[0m\n";
+                continue;
+            }
+
+            if ((command == "a" || command == "auto") && controller_.canAutoComplete())
+            {
+                runAutoComplete();
+                continue;
+            }
+
+#ifndef NDEBUG
+            if (command == "debug")
+            {
+                controller_.loadDebugAlmostWonState();
+                autoCompleteDeclined_ = false;
+                std::cout << "\033[36m[DEBUG] Loaded almost-won board for Auto-Complete testing.\033[0m\n";
+                continue;
+            }
+#endif
 
             processCommand(command);
         }
